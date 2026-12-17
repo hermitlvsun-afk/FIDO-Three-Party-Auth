@@ -3,7 +3,7 @@ READY := $(VENDOR)/build/.ready
 SODIUM := $(VENDOR)/build/libsodium-stable/src/libsodium
 OQS := $(VENDOR)/build/oqs
 CRYPTO := $(VENDOR)/build/openssl-3.0.18
-DATA_DIR ?= $(if $(DEPS),$(DEPS)/liboqs/my_code_for_2faake,)
+DATA_DIR ?= $(if $(DEPS),$(DEPS)/liboqs/my_code_for_2faake,build/data)
 CC = clang
 CPPFLAGS += -Iinclude -I"$(SODIUM)/include" -I"$(OQS)/include" -I"$(CRYPTO)/include"
 CFLAGS ?= -O2
@@ -26,7 +26,7 @@ build/test_%: tests/test_%.c $(LIB)
 	$(CC) $(FLAGS) $< $(LIB) $(LDLIBS) -o $@
 build/benchmark: tests/benchmark/benchmark_fido.c $(LIB)
 	$(CC) $(FLAGS) $< $(LIB) $(LDLIBS) -o $@
-test: build/test_cpace build/test_ctap build/test_webauthn
+test: prepare-data build/test_cpace build/test_ctap build/test_webauthn
 	./build/test_cpace
 	@echo "CPace draft-21 B.3 IR vector passed"
 	./build/test_ctap
@@ -47,7 +47,7 @@ timing: build/bench-512 build/bench-768 build/bench-1024
 	  mv build/kyber$$k.tmp build/kyber$$k.csv; done
 build/bio: tests/benchmark/bio.c | build
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror -UNDEBUG $< -o $@
-bio: build/bio
+bio: prepare-data build/bio
 	@test -n "$(DATA_DIR)" || { echo "make bio requires DATA_DIR"; exit 1; }
 	./build/bio "$(DATA_DIR)" > build/distances.tmp
 	mv build/distances.tmp build/distances.csv
@@ -61,7 +61,7 @@ reproduce:
 	$(MAKE) test
 	$(MAKE) benchmark
 	$(MAKE) timing
-	@if test -n "$(DATA_DIR)"; then $(MAKE) bio; else echo "Using archived distances.csv"; cp results/distances.csv build/distances.csv; fi
+	$(MAKE) bio
 	$(MAKE) report
 
 .PHONY: pdf
@@ -77,3 +77,16 @@ $(READY): $(VENDOR)/build.sh $(VENDOR)/SHA256SUMS $(wildcard $(VENDOR)/*.tar.gz)
 	sh $(VENDOR)/build.sh
 distclean: clean
 	rm -rf ../third_party/build
+
+.PHONY: prepare-data verify-bio
+prepare-data: | build
+ifeq ($(DATA_DIR),build/data)
+	cd data && LC_ALL=C shasum -a 256 -c SHA256SUMS
+	mkdir -p build/data/datasets_npy
+	cp data/expect_all_CASIA.txt build/data/
+	@set -e; for name in lfw cfp cmupie colorferetfafb facescrub; do \
+	  gzip -dc "data/$$name"_features.txt.gz > "build/data/datasets_npy/$$name"_features.txt; done
+endif
+verify-bio: bio
+	cmp results/distances.csv build/distances.csv
+	@echo "All five distance histograms match."
