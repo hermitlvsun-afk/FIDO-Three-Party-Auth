@@ -3,8 +3,7 @@ set -eu
 export LC_ALL=C
 command -v cmake >/dev/null || { echo "Install CMake 3.31 and add cmake to PATH" >&2; exit 1; }
 cd "$(dirname "$0")"
-base=$PWD
-out=$base/build
+out="$(cd ../.. && pwd)/build/vendor"
 jobs=${JOBS:-4}
 shasum -a 256 -c SHA256SUMS
 mkdir -p "$out"

@@ -1,8 +1,8 @@
-VENDOR := vendor
-READY := $(VENDOR)/build/.ready
-SODIUM := $(VENDOR)/build/libsodium-stable/src/libsodium
-OQS := $(VENDOR)/build/oqs
-CRYPTO := $(VENDOR)/build/openssl-3.0.18
+VENDOR := src/vendor
+READY := build/vendor/.ready
+SODIUM := build/vendor/libsodium-stable/src/libsodium
+OQS := build/vendor/oqs
+CRYPTO := build/vendor/openssl-3.0.18
 DATA_DIR ?= $(if $(DEPS),$(DEPS)/liboqs/my_code_for_2faake,build/data)
 CC = clang
 CPPFLAGS += -Iinclude -I"$(SODIUM)/include" -I"$(OQS)/include" -I"$(CRYPTO)/include"
@@ -76,7 +76,7 @@ deps: $(READY)
 $(READY): $(VENDOR)/build.sh $(VENDOR)/SHA256SUMS $(wildcard $(VENDOR)/*.tar.gz)
 	sh $(VENDOR)/build.sh
 distclean: clean
-	rm -rf vendor/build
+	@echo "Build directory removed."
 
 .PHONY: prepare-data verify-bio
 prepare-data: | build
