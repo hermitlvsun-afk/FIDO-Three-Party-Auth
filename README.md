@@ -17,11 +17,13 @@
 在交付目录执行 sh 验收.sh。也可以进入源码目录运行以下命令。
 
 - make 生成 build/libfido.a。调用方还需要链接 Makefile 中的 LDLIBS。
-- make test 运行 tests 下的 CPace 向量、PIN 授权、设备凭据和 LFW 测试。
+- make test 运行 tests 下的 CPace 向量、PIN 授权、设备凭据和可选 LFW 测试。
 - make benchmark 运行 tests/benchmark 下的完整三方流程，包括拒绝用例和每模式 1000 轮计时。输出 build/repeat.csv。
 - make clean 移除 build 目录中的编译产物和复测结果。切换依赖或编译配置时先保存所需结果并清理。
 
-macOS arm64、Apple Clang 15、CommonCrypto、CoreFoundation、OpenSSL 3、liboqs 0.10.0-dev 和 libsodium。默认交付目录与 realization_2famcms 并列。其他布局请设置 DEPS 指向该依赖目录，CRYPTO_DIR 指向 libcrypto.3.dylib 所在目录。交付包不含第三方库和人脸样本。
+macOS 下需要 Xcode Command Line Tools、Perl、CMake（实测 3.31.6）及系统框架 CommonCrypto、CoreFoundation。首次 make 会自动校验并编译 [third_party](third_party/README.md) 里的 liboqs、libsodium 和 OpenSSL，无需下载密码库。make deps 可单独构建依赖。make distclean 清理本地构建结果。
+
+原始人脸数据不随仓库分发。未设置 DATA_DIR 时跳过 LFW 样本用例，make reproduce 使用 results/distances.csv，计时仍重新运行。若需完整重算，将 DATA_DIR 设为包含 expect_all_CASIA.txt 和 datasets_npy 的目录绝对路径。仍支持原有 DEPS 环境变量定位数据。
 
 ## 测试材料与实验复现
 
@@ -34,7 +36,7 @@ make reproduce
 make pdf
 ~~~
 
-make reproduce 按顺序执行 test、benchmark、timing、bio 和 report。timing 为三组 Kyber 参数分别编译 C 程序。bio 使用 tests/benchmark/bio.c 统计五组距离。report 使用 tools/report.c 汇总 build 中的计时和距离数据，结合 tools/templates 模板生成两份性能报告的 TeX 文件。
+make reproduce 按顺序执行 test、benchmark、timing、可选的 bio 和 report。timing 为三组 Kyber 参数分别编译 C 程序。bio 使用 tests/benchmark/bio.c 统计五组距离。report 使用 tools/report.c 汇总 build 中的计时和距离数据，结合 tools/templates 模板生成两份性能报告的 TeX 文件。
 
 如需从归档数据生成报告，改用 make archive，然后运行 make pdf。只有 PDF 排版需要 XeLaTeX。技术手册的 TeX 源文件保存在技术文档目录，可直接用 XeLaTeX 编译。
 

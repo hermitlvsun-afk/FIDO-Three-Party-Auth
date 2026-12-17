@@ -64,12 +64,12 @@ static void exercise(bool dual) {
 }
 
 static void lfw(void) {
-    const char *deps = getenv("DEPS");
-    if (!deps) deps = "../../realization_2famcms";
+    const char *deps = getenv("DATA_DIR");
+    if (!deps || !*deps) { puts("LFW skipped (set DATA_DIR to enable)"); return; }
     char path[4096];
-    snprintf(path, sizeof path, "%s/liboqs/my_code_for_2faake/expect_all_CASIA.txt", deps);
+    snprintf(path, sizeof path, "%s/expect_all_CASIA.txt", deps);
     FILE *mean = fopen(path, "r");
-    snprintf(path, sizeof path, "%s/liboqs/my_code_for_2faake/datasets_npy/lfw_features.txt", deps);
+    snprintf(path, sizeof path, "%s/datasets_npy/lfw_features.txt", deps);
     FILE *data = fopen(path, "r");
     assert(mean && data);
     double threshold[512], sum[512] = {0};

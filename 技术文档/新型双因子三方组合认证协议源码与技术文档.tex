@@ -46,14 +46,14 @@
 一个 Server 代表一个账户，一个 Device 持有一份设备凭据。客户端、令牌和服务器在同一进程内顺序执行。应用对同一设备的操作应串行化。结构体含本地指针、填充与私有状态，不可将整块结构体直接发送给另一方。
 \page{构建、链接与依赖}
 \sub{目录与编译环境}
-本文以交付目录下的“源码”为工作目录。验收环境为 macOS 14.4.1、Apple Silicon 指令集、Apple Clang 15 和 C11。构建使用系统的 CommonCrypto 和 CoreFoundation，链接原项目中的 liboqs、libsodium 静态库和 OpenSSL 3 动态库。
+本文以交付目录下的“源码”为工作目录。验收环境为 macOS 14.4.1、Apple Silicon 指令集、Apple Clang 15 和 C11。构建使用系统的 CommonCrypto 和 CoreFoundation，首次构建由 CMake、Make 和 Perl 从随附源码生成 liboqs、libsodium 与 OpenSSL 静态库。
 
 {\small\begin{tabularx}{\linewidth}{lX}\toprule
 位置或变量 & 用途与要求 \\ \midrule
-DEPS & 指向 realization\_2famcms 的绝对路径。默认按交付目录与该目录同级解析。 \\
-CRYPTO\_DIR & 包含 libcrypto.3.dylib 的目录。可指定本机 OpenSSL 3 的 lib 目录。 \\
+\code{DATA_DIR} & 可选的人脸数据目录。未设置时跳过 LFW 样本测试，报告使用归档直方图。 \\
+\code{JOBS} & 编译依赖的并行任务数，默认 4。 \\
 CFLAGS & 可追加诊断参数。验收程序依赖 assert 执行测试，请保留断言。 \\
-liboqs/build & include/oqs 中的配置头和 lib/liboqs.a 必须来自同一构建，启用 Kyber1024。 \\
+oqs & include/oqs 中的配置头和 lib/liboqs.a 必须来自同一构建，启用 Kyber1024。 \\
 libsodium-stable & 使用 src/libsodium 下的 include 和 .libs/libsodium.a，要求提供 Ristretto255 和 HKDF。 \\
 \bottomrule\end{tabularx}}\par
 
@@ -63,7 +63,7 @@ make
 make test
 make benchmark
 \end{sig}
-make 生成静态库 \code{build/libfido.a}。make test 执行 CPace 向量、PIN 授权和设备凭据测试。LFW 用例读取原项目的人脸特征和 CASIA 均值。make benchmark 运行三方注册及认证，写入 build/repeat.csv。
+make 生成静态库 \code{build/libfido.a}。make test 执行 CPace 向量、PIN 授权和设备凭据测试。可选的 LFW 用例读取人脸特征和 CASIA 均值。make benchmark 运行三方注册及认证，写入 build/repeat.csv。
 \sub{集成到现有 C 工程}
 将 include 加入头文件搜索路径，包含 \code{fido.h} 并链接上述静态库。应用还须链接 Makefile 中 LDLIBS 列出的依赖。令牌 PIN 授权接口见 \code{ctap.h}，设备凭据及生物匹配接口见 \code{webauthn.h}。tests 目录中的程序单独构建。
 进程启动时先检查 \code{sodium_init()} 的结果是否非负，再调用 \code{OQS_init()}。退出前销毁设备密钥，清理应用持有的秘密缓冲区，在最后一次 OQS 调用结束后执行 \code{OQS_destroy()}。

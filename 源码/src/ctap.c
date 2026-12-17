@@ -5,26 +5,15 @@
 #include <sodium.h>
 #include <string.h>
 
-/* OpenSSL 3 libcrypto ABI. This local distribution ships no development headers. */
-typedef struct ec_group_st EC_GROUP;
-typedef struct ec_point_st EC_POINT;
-extern EC_KEY *EC_KEY_new_by_curve_name(int);
-extern void EC_KEY_free(EC_KEY *);
-extern int EC_KEY_generate_key(EC_KEY *);
-extern const EC_GROUP *EC_KEY_get0_group(const EC_KEY *);
-extern const EC_POINT *EC_KEY_get0_public_key(const EC_KEY *);
-extern size_t EC_POINT_point2oct(const EC_GROUP *, const EC_POINT *, int, byte *, size_t, void *);
-extern EC_POINT *EC_POINT_new(const EC_GROUP *);
-extern void EC_POINT_free(EC_POINT *);
-extern int EC_POINT_oct2point(const EC_GROUP *, EC_POINT *, const byte *, size_t, void *);
-extern int EC_POINT_is_on_curve(const EC_GROUP *, const EC_POINT *, void *);
-extern int ECDH_compute_key(void *, size_t, const EC_POINT *, const EC_KEY *, void *);
+#define OPENSSL_SUPPRESS_DEPRECATED
+#include <openssl/ec.h>
+#include <openssl/obj_mac.h>
 
 static EC_KEY *p256(byte pub[65]) {
-    EC_KEY *key = EC_KEY_new_by_curve_name(415); /* NID_X9_62_prime256v1 */
+    EC_KEY *key = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
     if (key && EC_KEY_generate_key(key) == 1 &&
         EC_POINT_point2oct(EC_KEY_get0_group(key), EC_KEY_get0_public_key(key),
-                           4, pub, 65, NULL) == 65) return key;
+                           POINT_CONVERSION_UNCOMPRESSED, pub, 65, NULL) == 65) return key;
     EC_KEY_free(key);
     return NULL;
 }
