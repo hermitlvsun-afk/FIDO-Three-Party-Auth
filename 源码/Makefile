@@ -1,4 +1,4 @@
-VENDOR := ../third_party
+VENDOR := vendor
 READY := $(VENDOR)/build/.ready
 SODIUM := $(VENDOR)/build/libsodium-stable/src/libsodium
 OQS := $(VENDOR)/build/oqs
@@ -76,7 +76,7 @@ deps: $(READY)
 $(READY): $(VENDOR)/build.sh $(VENDOR)/SHA256SUMS $(wildcard $(VENDOR)/*.tar.gz)
 	sh $(VENDOR)/build.sh
 distclean: clean
-	rm -rf ../third_party/build
+	rm -rf vendor/build
 
 .PHONY: prepare-data verify-bio
 prepare-data: | build

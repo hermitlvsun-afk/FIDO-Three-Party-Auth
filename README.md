@@ -21,7 +21,7 @@
 - make benchmark 运行 tests/benchmark 下的完整三方流程，包括拒绝用例和每模式 1000 轮计时。输出 build/repeat.csv。
 - make clean 移除 build 目录中的编译产物和复测结果。切换依赖或编译配置时先保存所需结果并清理。
 
-macOS 下需要 Xcode Command Line Tools、Perl、CMake（实测 3.31.6）及系统框架 CommonCrypto、CoreFoundation。首次 make 会自动校验并编译 [third_party](third_party/README.md) 里的 liboqs、libsodium 和 OpenSSL，无需下载密码库。make deps 可单独构建依赖。make distclean 清理本地构建结果。
+macOS 下需要 Xcode Command Line Tools、Perl、CMake（实测 3.31.6）及系统框架 CommonCrypto、CoreFoundation。首次 make 会自动校验并编译 [源码/vendor](源码/vendor/README.md) 里的 liboqs、libsodium 和 OpenSSL，无需下载密码库。make deps 可单独构建依赖。make distclean 清理本地构建结果。
 
 [特征数据](源码/data/README.md)包含五组实验子集与 CASIA 均值。make test 自动运行 LFW 验证。make verify-bio 从配套特征重算全部距离并逐字节核对归档。make reproduce 也会重新计算，只有 make archive 直接使用历史结果。可用 DATA_DIR 指向外部同格式数据。
 ## 测试材料与实验复现
