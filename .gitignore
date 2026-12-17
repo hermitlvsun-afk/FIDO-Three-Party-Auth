@@ -1,0 +1,6 @@
+.DS_Store
+源码/build/
+*.aux
+*.log
+*.out
+*.synctex.gz

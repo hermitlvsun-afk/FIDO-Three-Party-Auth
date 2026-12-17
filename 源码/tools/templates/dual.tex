@@ -1,0 +1,180 @@
+\documentclass[UTF8,11pt,fontset=fandol]{ctexart}
+\usepackage[a4paper,left=22mm,right=22mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
+\usepackage{booktabs,tabularx,xcolor,fancyhdr,pgfplots,fvextra,hyperref}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{173752}
+\definecolor{accent}{HTML}{00776F}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=ink}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{ink}新型双因子三方组合认证协议}
+\fancyhead[R]{\small\color{accent}性能评估报告}
+\fancyfoot[L]{\small\color{ink}C11\quad /\quad Kyber \quad /\quad CPace}
+\fancyfoot[R]{\thepage}
+\ctexset{section/format=\Large\bfseries\color{ink},subsection/format=\large\bfseries\color{accent}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.36}
+\setlength{\emergencystretch}{3em}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\sub}[1]{\subsection*{#1}}
+\newcommand{\page}[1]{\clearpage\section{#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=leftline,rulecolor=\color{accent},xleftmargin=8pt,framesep=6pt,breaklines=true}
+\begin{document}
+{\color{accent}\large 性能评估报告}\par
+{\LARGE\bfseries\color{ink} 新型双因子三方组合认证协议}\par
+\textcolor{accent}{\rule{\linewidth}{1.1pt}}\par
+
+\section{评估目标与实验设计}
+本报告评估双因子模式。一次认证从服务器生成挑战开始，到服务器给出结果并清理本轮临时状态结束。默认 Kyber1024 配置下，注册均值为 @intro@。
+\sub{研究问题}
+评估分三个层次。首先分离一次性配置与经常发生的认证操作。其次按阶段及参与方定位主要开销。最后在固定 CTAP 绑定流程下，比较不同 Kyber 参数和两种认证模式，核算消息及长期凭据大小。
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+实验项 & 配置 \\ \midrule
+平台 & macOS 14.4.1，arm64，单进程顺序调用，Apple Clang 15.0.0，C11，-O2。 \\
+依赖 & liboqs 0.10.0-dev、libsodium、OpenSSL 3 与系统 CommonCrypto。 \\
+本地授权 & P-256 设置 PIN，CPace 使用 Ristretto255 与 SHA-512，每次注册和认证分别绑定一次。 \\
+设备证明 & 注册生成 Kyber 凭据，认证执行封装、解封装及消息认证。 \\
+特征处理 & 双因子计时输入固定为 64 字节零向量，阈值 150。单因子不传特征。 \\
+计时器 & \code{CLOCK_MONOTONIC_RAW}，记录纳秒，汇总换算为微秒。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{样本与计时边界}
+每种模式预热 30 轮。正式实验按轮次交替两种模式的先后顺序，各记录 1000 轮。每轮重新建立设备和账户，依次设置、注册并认证一次。服务器初始化及长期密钥生成、通道绑定随机值生成均在对应计时窗口外。
+
+原型在本机模拟三方交互，未计入网络、硬件传输、用户输入和图像处理。实验反映给定构建下的本地计算开销。未记录处理器频率、温度或后台负载，跨机器比较需重新测量。
+\page{操作延迟与阶段分解}
+\sub{表 1\quad 主要操作的耗时分布（微秒）}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrrr}\toprule
+操作 & 均值 & 样本标准差 & P50 & P95 & P99 \\ \midrule
+@stats@
+\bottomrule\end{tabularx}}\par
+
+设置包含启动和 PIN 配置。注册与认证均按每轮四段时间求和，再统计各分位数。采用线性插值计算经验分位数，保留所有正式样本。认证均值的近似 95\% 置信区间为 @ci@ 微秒，按 $\bar x\pm 1.962s/\sqrt{1000}$ 计算。连续采样可能相关，该区间仅反映本次运行内的波动。
+\sub{表 2\quad 阶段均值及其占比}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
+阶段 & 注册（微秒） & 占比 (\%) & 认证（微秒） & 占比 (\%) \\ \midrule
+@stages@
+\bottomrule\end{tabularx}}\par
+
+注册阶段的挑战不携带设备封装密文。认证时服务器使用已登记的设备公钥生成密文，设备解封后生成证明。两种操作均需完成一次 CPace 交换。双因子认证还需加密本轮特征，服务器分别打开本轮和注册时的密文，再计算距离。
+\sub{按参与方归集}
+
+{\small\begin{tabularx}{\linewidth}{Xrrr}\toprule
+操作 & 令牌 T（微秒） & 服务器 S（微秒） & 客户端及调度（微秒） \\ \midrule
+@roles@
+\bottomrule\end{tabularx}}\par
+
+令牌计时嵌入绑定和应答，服务器计时覆盖挑战及验证。客户端列为剩余时间，包含状态复制、清理与计时调用。各列无法直接推算独立硬件上的并行延迟。
+\page{认证时延分布与参数对照}
+\sub{图 1\quad 认证时延的经验分位曲线}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=.94\linewidth,height=6.6cm,grid=major,grid style={gray!18},tick label style={font=\small},xlabel={百分位},ylabel={认证耗时（微秒）},xmin=0,xmax=100]
+\addplot[accent,very thick,no marks] coordinates {@curve@};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+图中按 1 至 99 百分位展示分布。P99 高于中位数 @tail@ 微秒。
+\sub{表 3\quad 独立补测的认证均值（微秒）}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
+参数 & 单因子 & 双因子 & 双因子增量 & 均值比 \\ \midrule
+@levels@
+\bottomrule\end{tabularx}}\par
+
+补测在编译时为三个参数组分别选择算法和密钥、密文长度，各配置重新采集每模式 1000 轮。表 3 的 Kyber1024 来自另一批运行，与表 1 分开统计。各参数顺序测试，差异也会受到系统负载影响。
+
+主实验按相同轮次配对，双因子减单因子的认证均值差为 @delta@ 微秒。差值包括特征密文处理、额外字段复制和距离比较，无法单独归因于距离函数。
+
+\page{通信量与长期存储}
+记公钥、私钥和密文长度分别为 $P,K,Q$，单位为字节。下表按一次成功操作所需逻辑字段计数，保留命令中的固定槽位，忽略未使用的结构体容量、对齐及传输层头部。假定令牌启动公钥已缓存。一次性设置另需 $65+65+64+32=226$ 字节。
+\sub{表 4\quad 默认参数下的逐方向消息量（字节）}
+
+{\small\begin{tabularx}{\linewidth}{lXrr}\toprule
+方向 & 主要内容 & 注册 & 认证 \\ \midrule
+S $\to$ C & 挑战与操作标志 & 130 & 1698 \\
+C $\to$ T & 绑定请求、命令与授权标签 & 3396 & 4964 \\
+T $\to$ C & 绑定响应及凭据应答 & 3338 & 1802 \\
+C $\to$ S & 客户端数据及设备证明 & 3443 & 1907 \\
+合计 &  & 10307 & 10371 \\
+\bottomrule\end{tabularx}}\par
+
+绑定请求为 64 字节，响应为 32 字节。认证挑战与令牌命令各携带一份 $Q$ 字节密文。注册返回公钥，认证返回 32 字节证明。双因子命令还包含随机数和两个公钥槽位。服务器收到的特征密文长度为 $Q+136$，包括封装密文、24 字节随机数、96 字节载荷及 16 字节标签。
+\sub{参数变化与每账户存储量（字节）}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
+参数 & 注册通信 & 认证通信 & 令牌存储 & 服务器存储 \\ \midrule
+512 & 5635 & 5635 & 1800 & 1776 \\
+768 & 7811 & 7683 & 2568 & 2480 \\
+1024 & 10307 & 10371 & 3336 & 3344 \\
+\bottomrule\end{tabularx}}\par
+
+令牌保存私钥、三个 32 字节标识或摘要以及 8 字节计数器。服务器保存公钥、两个 32 字节标识和 8 字节计数器。双因子另在令牌保存 64 字节掩码，服务器保存加密模板。不计站点全局配置、状态标志、启动密钥、PIN 记录及会话临时内存。以上为字段预算，实际编码长度需由传输实现确认。
+
+\page{双因子特征匹配实验}
+\sub{样本与配对规则}
+使用原项目提供的五组 512 维特征。每个身份至少需要五个样本。前四个向量逐维取均值作为注册特征，第五个向量用于验证。两者分别与 CASIA 均值逐维比较，大于均值记为 1，其余记为 0。固定文件顺序，未随机重采样。
+
+每个数据集内，$n$ 个身份产生 $n$ 个同人对和 $n(n-1)$ 个有方向的异人对。只在同一数据集内配对。记两串的汉明距离为 $D$，接受条件为 $D\leq t$。TAR 与 FAR 分别为同人对和异人对中的接受比例。
+\sub{表 5\quad 阈值 150 下的匹配结果}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrrrr}\toprule
+数据集 & 读取 & 入选 & 同人通过 & TAR (\%) & 异人对 & 误接受 \\ \midrule
+@datasets@
+\bottomrule\end{tabularx}}\par
+
+按入选身份配对后，同人通过 @counts@。该汇总按配对数加权，较大的数据集对 FAR 影响更大。
+
+\sub{实验解释}
+CFP 与 FaceScrub 在相同阈值下的同人通过比例不同。样本构成、图像质量和特征分布均可能影响结果，实验未分别控制这些因素。有限样本中没有误接受的组仍然存在统计不确定性。
+
+这里直接比较量化后的特征。两串使用相同掩码异或后，汉明距离保持不变。该实验评估距离判定环节，未对每一对样本运行完整 C 协议，也未测量图像采集及特征提取。
+
+\page{阈值选择与误差权衡}
+\sub{图 2\quad 低误接受率区间的 ROC 曲线}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=.94\linewidth,height=6.6cm,grid=major,grid style={gray!18},tick label style={font=\small},ymin=80,ymax=101,xmode=log,xlabel={FAR (\%)},ylabel={TAR (\%)},xmax=1]
+\addplot[accent,very thick,no marks] coordinates {@roc@};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+横轴为对数刻度，纵轴展示 TAR 从 80\% 起的区间，省略 FAR 为零的点。曲线按整数阈值从小到大扫描。同一身份参与多个配对，配对间存在相关性。
+\sub{表 6\quad 不同阈值下的汇总结果}
+
+{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
+阈值（位） & 同人拒绝 & 异人误接受 & TAR (\%) & FAR (\%) \\ \midrule
+@thresholds@
+\bottomrule\end{tabularx}}\par
+
+提高阈值会保留更多同人样本，同时也放宽了异人样本的接受条件。150 是原型的预设值。部署时应先确定可接受的误接受率，在独立开发集上选取阈值，冻结后再于目标人群的留出集上复核。此处的 FAR 只描述特征匹配，不能用作整个双因子协议的误接受概率。
+
+\page{复现方法与结论}
+\sub{复现步骤}
+在交付目录执行下列命令。依赖库和数据路径见交付说明。复测文件和生成的 TeX 均写入源码下的 build 目录。
+\begin{sig}
+cd 源码
+make reproduce
+\end{sig}
+make reproduce 用 C 程序执行功能验证、三组参数计时、特征匹配与报告统计。在源码目录运行 make archive 可从 results 中的归档数据重建两份报告。make pdf 使用 XeLaTeX 排版当前生成的 TeX。
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+文件 & 复核方法 \\ \midrule
+raw.csv & 按 dual 分组，以 trial 配对。分别求 reg 和 auth 下 begin、bind、response、verify 四列之和。 \\
+kyber*.csv & 分别读取三组补测。每组内计算两种模式均值，再计算差值和比值。 \\
+distances.csv & 按数据集和距离统计同人及异人对数。按距离升序累加得到双因子阈值曲线。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{结果适用范围}
+默认配置下，双因子模式的主要认证开销来自@top@\%。表 3 中三组补测的双因子认证均值均高于对应的单因子结果。参数选择还需考虑安全要求和通信预算。
+
+原研究第 7 章表 7.1 给出的 Kyber 最高参数组单因子和双因子时间分别为 73.990 和 180.803 微秒。本文包含 CPace 绑定和命令授权，且实现与环境不同。评估新增开销采用同一程序内的配对差值，原文数字仅供辨别计时范围。
+\sub{资料来源}
+原项目论文第 6、7 章及配套实验数据；\href{https://eprint.iacr.org/2026/3337}{IACR ePrint 2026/3337 图 8}；
+\href{https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-cpace-21}{CPace 草案第 21 版}；
+\href{https://github.com/open-quantum-safe/liboqs/blob/main/tests/speed_kem.c}{liboqs 的 KEM 分项计时程序}。
+\end{document}

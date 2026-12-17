@@ -1,0 +1,268 @@
+\documentclass[UTF8,11pt,fontset=fandol]{ctexart}
+\usepackage[a4paper,left=22mm,right=22mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
+\usepackage{booktabs,tabularx,xcolor,fancyhdr,pgfplots,fvextra,hyperref}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{173752}
+\definecolor{accent}{HTML}{00776F}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=ink}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{ink}新型三方组合认证协议}
+\fancyhead[R]{\small\color{accent}C 接口技术手册}
+\fancyfoot[L]{\small\color{ink}C11\quad /\quad Kyber \quad /\quad CPace}
+\fancyfoot[R]{\thepage}
+\ctexset{section/format=\Large\bfseries\color{ink},subsection/format=\large\bfseries\color{accent}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.36}
+\setlength{\emergencystretch}{3em}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\sub}[1]{\subsection*{#1}}
+\newcommand{\page}[1]{\clearpage\section{#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=leftline,rulecolor=\color{accent},xleftmargin=8pt,framesep=6pt,breaklines=true}
+\begin{document}
+{\color{accent}\large C 接口技术手册}\par
+{\LARGE\bfseries\color{ink} 新型三方组合认证协议}\par
+\textcolor{accent}{\rule{\linewidth}{1.1pt}}\par
+
+\section{接口范围与检索}
+本手册面向集成 C 接口的开发者。客户端 C 发起操作，令牌 T 持有设备凭据，服务器 S 保存账户记录。客户端与令牌授权模块（CTAP）通过 PIN 和 CPace 为一条指令授权。服务器验证设备对本轮挑战的应答，调用方无需提供人脸特征。
+\sub{调用层次}
+
+{\small\begin{tabularx}{\linewidth}{Xll}\toprule
+用途 & 头文件 & 接口所在页 \\ \midrule
+建立账户和设备 & \code{fido.h} & 第 3 页 \\
+组合注册与认证 & \code{fido.h} & 第 4 页 \\
+会话与计时对象 & \code{fido.h} & 第 5 页 \\
+设置 PIN 与重启 & \code{ctap.h} & 第 6 页 \\
+绑定与命令授权 & \code{ctap.h} & 第 7 页 \\
+挑战与应答 & \code{webauthn.h} & 第 8 页 \\
+服务器决策 & \code{webauthn.h} & 第 9 页 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{使用约定}
+应用通过 \code{provision} 和 \code{transact} 完成组合操作。底层的 \code{begin}、\code{respond}、\code{verify} 供独立模块测试使用。直接调用 \code{respond} 会跳过 CTAP 授权，不能据此判定整个组合流程已经成功。
+
+所有结构体由调用方分配。除明确标注为可选的参数外，指针必须有效，且缓冲区至少覆盖声明长度。C 的数组形参会退化成指针，编译器无法替应用核对实际长度。输入和输出使用独立存储。所有字符串均以零字节结束，二进制字段按指定字节数处理。
+\sub{运行模型}
+一个 Server 代表一个账户，一个 Device 持有一份设备凭据。客户端、令牌和服务器在同一进程内顺序执行。应用对同一设备的操作应串行化。结构体含本地指针、填充与私有状态，不可将整块结构体直接发送给另一方。
+\page{构建、链接与依赖}
+\sub{目录与编译环境}
+本文以交付目录下的“源码”为工作目录。验收环境为 macOS 14.4.1、Apple Silicon 指令集、Apple Clang 15 和 C11。构建使用系统的 CommonCrypto 和 CoreFoundation，链接原项目中的 liboqs、libsodium 静态库和 OpenSSL 3 动态库。
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+位置或变量 & 用途与要求 \\ \midrule
+DEPS & 指向 realization\_2famcms 的绝对路径。默认按交付目录与该目录同级解析。 \\
+CRYPTO\_DIR & 包含 libcrypto.3.dylib 的目录。可指定本机 OpenSSL 3 的 lib 目录。 \\
+CFLAGS & 可追加诊断参数。验收程序依赖 assert 执行测试，请保留断言。 \\
+liboqs/build & include/oqs 中的配置头和 lib/liboqs.a 必须来自同一构建，启用 Kyber1024。 \\
+libsodium-stable & 使用 src/libsodium 下的 include 和 .libs/libsodium.a，要求提供 Ristretto255 和 HKDF。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{构建目标}
+\begin{sig}
+make
+make test
+make benchmark
+\end{sig}
+make 生成静态库 \code{build/libfido.a}。make test 执行 CPace 向量、PIN 授权和设备凭据测试。LFW 用例读取原项目的人脸特征和 CASIA 均值。make benchmark 运行三方注册及认证，写入 build/repeat.csv。
+\sub{集成到现有 C 工程}
+将 include 加入头文件搜索路径，包含 \code{fido.h} 并链接上述静态库。应用还须链接 Makefile 中 LDLIBS 列出的依赖。令牌 PIN 授权接口见 \code{ctap.h}，设备凭据及生物匹配接口见 \code{webauthn.h}。tests 目录中的程序单独构建。
+进程启动时先检查 \code{sodium_init()} 的结果是否非负，再调用 \code{OQS_init()}。退出前销毁设备密钥，清理应用持有的秘密缓冲区，在最后一次 OQS 调用结束后执行 \code{OQS_destroy()}。
+\page{初始化服务器与配置设备}
+\sub{init\_server}
+\begin{sig}
+bool init_server(Server *s, const char *rp,
+                 bool dual, unsigned threshold);
+\end{sig}
+初始化账户记录，计算站点名称的 BLAKE2b-256 摘要。此函数会重置已有记录，应用仅应在新建账户时调用。
+
+{\small\begin{tabularx}{\linewidth}{llX}\toprule
+参数 & 方向 & 约束及语义 \\ \midrule
+s & 输出 & 由调用方分配的 Server。初始化失败时丢弃本次输出。 \\
+rp & 输入 & 非空站点字符串。按原始字节计算摘要，不执行大小写转换或域名规范化。 \\
+dual & 输入 & 本协议传 \code{false}。 \\
+threshold & 输入 & 有效范围为 0 至 512。本模式不执行距离判定，初始化仍检查范围。 \\
+\bottomrule\end{tabularx}}\par
+
+返回 true 表示初始化完成。空站点、阈值超过 512 或所需密钥生成失败时返回 false。基础模式不生成服务器生物加密密钥对。
+\sub{provision}
+\begin{sig}
+bool provision(Device *device, const char *pin);
+\end{sig}
+首次使用前将 Device 全部置零。该函数依次生成令牌启动密钥、构造客户端设置请求并在令牌端验证请求。成功后令牌保存 PIN 摘要，设备尚未注册到站点。
+
+\textbf{返回值。}首次设置成功返回 true。设备已配置、PIN 格式错误、密钥生成或加密验证失败时返回 false。对已配置设备重复调用不会执行 PIN 更新。
+
+\textbf{所有权。}调用方管理 PIN 字符串的存储。即使设置失败，令牌也可能已经持有启动密钥。放弃该对象时调用 \code{destroy_token}。禁止把已配置 Device 做浅复制后分别销毁。
+\page{组合注册与认证接口}
+\sub{transact}
+\begin{sig}
+bool transact(Server *server, Device *device, const char *rp,
+              const char *pin, const byte tb[32], bool enroll,
+              const byte *feature, Timings *times);
+\end{sig}
+每次调用发起一次新会话。服务器生成挑战后，客户端和令牌进行 CPace 绑定。令牌先验证命令标签，再处理设备应答。服务器完成验证后，函数才将设备临时凭据提交到 Device。
+
+{\small\begin{tabularx}{\linewidth}{llX}\toprule
+参数 & 方向 & 调用方责任 \\ \midrule
+server & 输入输出 & 传入成功初始化的账户记录，认证时必须已注册。 \\
+device & 输入输出 & 传入已配置的设备。认证时沿用注册时的同一份状态。 \\
+rp & 输入 & 与初始化使用的站点字符串逐字节一致。 \\
+pin & 输入 & 本次授权使用的 UTF-8 字符串。参见第 6 页格式要求。 \\
+tb & 输入 & 恰好 32 字节的通道绑定值。测试以随机值模拟，实际接入由可信通道提供。 \\
+enroll & 输入 & true 表示注册，false 表示认证。已有注册记录时不能再次注册。 \\
+feature & 输入 & NULL。 \\
+times & 可选输出 & 传 NULL 可忽略计时；否则提供可写的 Timings。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{结果与状态}
+返回 true 代表本次请求已获服务器接受。注册成功时双方计数器均为零。认证成功时服务器记录令牌返回的新计数器。调用方根据布尔结果决定是否继续业务操作。
+
+返回 false 表示操作未完成。若挑战创建即失败，times 可能保持调用前的值。后续失败也可能产生局部计时，因此性能统计只收录成功事务。失败重试须发起新会话。设备的 WebAuthn 凭据使用临时副本，失败时丢弃；CTAP 的一次性绑定不会回滚。
+\page{数据结构、缓冲区与生命周期}
+\sub{长期状态}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+类型或字段 & 写入者及生命周期 \\ \midrule
+Device.authorization & 包含启动密钥句柄、65 字节公钥、16 字节 PIN 摘要和短期绑定。由 PIN 授权模块管理。 \\
+Device.device & Authenticator 保存站点摘要、账户标识、凭据标识、私钥与计数器。掩码字段保留但不参与运算。 \\
+Server & 持有凭据公钥与账户对应关系。生物模板缓冲区未使用。 \\
+Session & 仅在一轮注册或认证中有效。保存 owner 指针、通道绑定、挑战和封装密钥。不得跨会话复用其中的秘密。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{一次性消息}
+Challenge 含站点摘要、账户标识和挑战，各 32 字节。认证附带 Kyber 密文。Response 含账户和凭据标识、42 字节认证器数据、64 字节客户端数据及 proof。注册时 proof 保存公钥，认证时只读前 32 字节作为 MAC。本模式忽略 nonce 和 box 的预留空间。
+\sub{Timings 字段}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+字段 & 含义，单位为纳秒 \\ \midrule
+challenge & 函数入口至服务器完成挑战，包括会话初始化。 \\
+bind & 发起绑定到两端各自计算绑定值。 \\
+response & 客户端准备、授权标签、令牌处理和应答组装。 \\
+verify & 服务器验证、状态提交及临时内存清理。 \\
+token & 在上述各阶段内累计的令牌运算时间。 \\
+server & 挑战创建时间加服务器验证时间。 \\
+\bottomrule\end{tabularx}}\par
+
+总时长为前四项之和。最后两项与前四项重叠，不能重复相加。客户端及调度时间按总时长减去 token 与 server 计算。
+
+\page{令牌启动与 PIN 设置}
+\begin{sig}
+bool token_reboot(Token *token);
+bool setup_request(const byte server[65], const char *pin, Setup *msg);
+bool setup(Token *token, const Setup *msg);
+void destroy_token(Token *token);
+\end{sig}
+\sub{启动与释放}
+首次调用前将 Token 清零。\code{token_reboot} 生成本轮 P-256 密钥对，成功返回 true。重启保留已有 PIN 配置，旧绑定失效。公钥变化后客户端应重新读取公钥。结束使用时调用 \code{destroy_token} 释放密钥并清除状态。不要浅拷贝含密钥句柄的 Token。
+\sub{生成设置请求}
+\code{setup_request} 的 server 参数指向令牌启动公钥，采用 65 字节未压缩点编码。此处的公钥属于令牌 T。pin 是合法 UTF-8 字符串，至少四个码点，最多 63 字节，不计结束符。调用方负责统一字符规范化方式，接口按原始字节处理。
+
+{\small\begin{tabularx}{\linewidth}{lrX}\toprule
+Setup 成员 & 字节 & 内容 \\ \midrule
+\code{public_key} & 65 & 本次设置使用的客户端临时公钥。 \\
+encrypted & 64 & PIN 尾部补零至 64 字节后的 AES-256-CBC 密文。 \\
+tag & 32 & 对 encrypted 计算的 HMAC-SHA256。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{提交请求}
+仅在请求生成成功后将 msg 交给 \code{setup}。令牌必须已经启动且尚未配置。令牌核验标签，解密后检查 PIN 和补零，成功时保存 SHA-256 摘要的前 16 字节并置 configured。重复设置返回 false。此接口不支持修改已配置的 PIN。
+
+首次设置需要可信的公钥传递路径。双方从 ECDH 结果通过 HKDF-SHA256 分别派生认证和加密密钥。零初始向量与每次请求生成临时密钥的约定配套使用。
+\page{CPace 绑定与单次命令授权}
+\begin{sig}
+bool bind_start(Client *client, const char *pin, const byte server[65]);
+bool bind_token(Token *token, const Request *request, byte reply[32]);
+bool bind_finish(Client *client, const byte reply[32]);
+bool auth(Client *client, const byte *message, size_t len, byte tag[32]);
+bool validate(Token *token, const byte *message, size_t len,
+              const byte tag[32]);
+\end{sig}
+\sub{交换顺序}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+调用 & 成功时的输出与状态 \\ \midrule
+\code{bind_start} & 清除旧 Client 状态。以 PIN 和令牌当前公钥生成 request，其中 sid、share 各 32 字节。客户端进入 pending。 \\
+\code{bind_token} & 读取客户端 request，替换令牌旧绑定，输出 32 字节 reply。要求令牌已启动且已设置 PIN。 \\
+\code{bind_finish} & 只允许正在等待响应的 Client 调用。消耗 pending，成功后置 bound。 \\
+auth & 读取 message 的前 len 字节，将标签写入 tag，随后清除客户端绑定。 \\
+validate & 用令牌绑定核验相同字节串和标签。无论核验结果如何均清除令牌绑定。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{如何解释返回值}
+双方完成绑定仅说明各自算出了密钥。PIN 输入不同也可能完成这三个步骤。只有 validate 返回 true 才允许处理该条命令。下一条命令必须重新绑定。服务器对业务请求另行作出决定。
+
+\sub{异常退出}
+中断时清除客户端标量及绑定，放弃未发送的标签。下一轮从新的 sid 开始。同一 Token 只能维持一个绑定，同时发起两轮会使先前的绑定失效。不要记录 PIN、标量、共享密钥或完整状态结构体。
+\page{创建挑战与生成设备应答}
+\begin{sig}
+bool begin(Server *s, Session *session, const byte tb[32], bool enroll);
+bool respond(Authenticator *a, const char *rp, const byte server_pk[PK],
+    const Challenge *c, const byte tb[32], bool present,
+    const byte *feature, Response *out);
+typedef bool (*Authorize)(void *ctx, const byte *command, size_t len);
+bool respond_authorized(Authenticator *a, const char *rp,
+    const byte *server_pk, const Challenge *c, const byte *tb,
+    bool present, const byte *feature, Response *out,
+    Authorize fn, void *ctx, uint64_t *token_ns);
+\end{sig}
+\sub{输入与输出}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+参数 & 调用约定 \\ \midrule
+s, session & 账户记录与清零的会话对象。begin 成功后从 session.challenge 读取挑战。保持 s 的地址稳定，直至验证结束。 \\
+tb, enroll & 双方提供同一通道绑定值。注册取 true，认证取 false。账户状态与操作不符时 begin 失败。 \\
+a, rp, \code{server_pk} & 认证器状态、与服务器一致的站点字符串、服务器公钥。公钥缓冲区长 PK 字节。 \\
+c, present & 本轮挑战及在场确认结果。present 必须由可信的在场检查产生。 \\
+feature, out & NULL。成功时从 out 读取完整应答。 \\
+fn, ctx, \code{token_ns} & 授权函数、透传上下文及可选计时累加器。需要独立计时时先将累加器清零。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{授权回调}
+回调在调用期间同步读取 command 的 len 个字节，禁止留存临时地址。返回 false 终止应答。组合层用回调连接 auth 和 validate。普通 respond 省略回调，成功时直接更新认证器。自行拆分调用时应保存工作副本，收到服务器接受结果后再提交。
+\page{服务器验证与状态提交}
+\begin{sig}
+bool verify(Server *s, Session *session, const Response *r);
+\end{sig}
+s 必须是创建挑战的原账户对象，session 必须仍在等待应答。r 指向本轮成功生成的 Response。返回 true 表示服务器已更新账户记录。返回 false 时不得建立登录会话。
+\sub{验证条件}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+检查项 & 条件 \\ \midrule
+会话归属 & owner 等于 s 且 pending 为真。两项通过后立即消耗会话，后续失败也不能再次提交。 \\
+请求上下文 & 模式、账户、站点摘要、挑战和通道绑定一致。ad 的最后两字节依次为 1、0。 \\
+注册 & 账户尚未注册，计数器为 0。在可信注册通道内接收凭据公钥与标识。 \\
+认证 & 凭据标识与记录一致，按大端读取 ad 中第 32 至 39 字节（从 0 编号），计数器严格递增，MAC 校验通过。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{设备凭据判定}
+服务器用挑战封装得到的会话密钥核验应答的 MAC。注册时保存设备公钥，认证时只读取 proof 起始的 32 字节。调用方无需填充生物特征，服务器不读取模板或进行阈值比较。
+
+单因子指服务器对设备凭据的认证。令牌仍执行本地 PIN 授权，客户端不能将本地授权结果直接作为登录结果。
+
+\sub{失败恢复}
+已消费的会话应销毁。若服务器提交后响应丢失，先核对持久化的账户和设备状态。原型没有提供跨进程提交和恢复机制。应用需要在账户级串行提交并保护计数器持久性。
+\page{互操作参数与验收范围}
+\sub{固定配置}
+
+{\small\begin{tabularx}{\linewidth}{lX}\toprule
+项目 & 组合层使用的字节约定 \\ \midrule
+CPace & draft-irtf-cfrg-cpace-21 附录 B.3，Ristretto255 与 SHA-512，按发起方和响应方顺序计算。 \\
+PRS & PIN 的 SHA-256 摘要前 16 字节。 \\
+CI & 依次对 C、T 和 65 字节令牌公钥作长度前缀编码后拼接。C 和 T 均为单字节字符。 \\
+sid, AD & 每次生成 32 字节随机 sid，双方附加数据为空。 \\
+ISK & 以完整 64 字节 ISK 为 HMAC-SHA256 密钥，对 ASCII 文本 CTAP2 binding/v1 计算标签作为绑定密钥，文本不含结束符。 \\
+Kyber1024 & 公钥 1568、私钥 3168、密文 1568 字节。与依赖库中的 Kyber 接口配套。 \\
+\bottomrule\end{tabularx}}\par
+
+\sub{测试与定位}
+CPace 测试按附录 B.3 核对生成元、两端公开值、共享点以及带附加数据的 ISK，并验证无效点和单位元被拒绝。若向量不一致，应依次检查长度编码、角色顺序及附加数据。向量覆盖 CPace 核心计算，项目选取的 CI 与绑定密钥派生须另行互测。
+
+WebAuthn 测试核对账户和应答逻辑。组合测试检查两种模式下的端到端结果。接口仅返回布尔值，排查时按设置、挑战、绑定、应答、验证分别记录结果。部署前还需验证真实传输、PIN 尝试限速及受保护存储。
+\sub{规范和接口资料}
+\href{https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-cpace-21}{CPace 草案第 21 版，第 6 至 8 节与附录 B.3}\quad
+\href{https://eprint.iacr.org/2026/3337}{IACR ePrint 2026/3337，图 8}
+
+接口组织参考 \href{https://developers.yubico.com/libfido2/Manuals/}{libfido2 手册}、
+\href{https://openquantumsafe.org/liboqs/api/kem.html}{liboqs KEM API} 和
+\href{https://doc.libsodium.org/}{libsodium 文档}。本项目的具体声明以随附头文件为准。
+\end{document}
