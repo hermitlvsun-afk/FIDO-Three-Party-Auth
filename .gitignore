@@ -4,3 +4,11 @@
 *.log
 *.out
 *.synctex.gz
+__pycache__/
+源码/data/*_features.txt.gz
+源码/data/expect_all_CASIA.txt
+
+源码/data/*_features.txt.gz
+源码/data/expect_all_CASIA.txt
+__pycache__/
+*.pyc

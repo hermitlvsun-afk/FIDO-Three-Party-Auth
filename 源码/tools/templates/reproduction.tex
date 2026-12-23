@@ -1,0 +1,54 @@
+\clearpage\section{测试与复现}
+\sub{归档重建}
+在“源码”目录运行以下命令，核对归档文件并从原始记录重建报告。重建无需重新计时或提供特征原文。
+\begin{sig}
+(cd results && shasum -a 256 -c SHA256SUMS)
+make @mode@-archive
+make @mode@-pdf
+\end{sig}
+输出为 \code{build/@mode@-performance.tex} 和同名 PDF。两份报告可用 \code{make archive} 和 \code{make pdf} 一并重建。
+
+\sub{核对源码版本}
+\par\begingroup\small\centering
+\tabletitle{sources}{测量所用源码摘要及核对命令}
+\begin{tabularx}{.99\linewidth}{@{}lXl@{}}\toprule
+记录 & SHA-256 前 16 位 & 命令\\\midrule
+@sourcename@ & \code{@sourcesha@} & \code{sh tools/check-meta.sh @checksource@}\\
+三进程注册与认证 & \code{@rolessha@} & \code{sh tools/check-meta.sh --roles-source}\\
+\bottomrule\end{tabularx}\par\endgroup
+\code{--archive-source} 先核对交付文件，再返回原始测量版本摘要。\code{--source} 计算当前主实验源码摘要。三进程补测源码的完整摘要见 \code{roles/meta.json} 中。
+
+\sub{本机重新测量}
+使用 C11 编译器、Make、CMake 3.20 及以上、Python 3.8 及以上、XeLaTeX、ctex 和 pgfplots。\code{make @mode@-reproduce} 包含以下步骤。
+\begin{sig}
+make test
+make roles-timing
+@reproducecommands@
+\end{sig}
+@datanote@
+
+\clearpage\sub{实验记录与复核方法}
+本报告的模式目录为 \code{@modepath@}。原始归档在 \code{results/}，复测写入 \code{build/}。两种方式生成的报告同名，需要对照时先另存。
+\par\begingroup\small\centering
+\tabletitle{records}{测量记录与统计依据}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+文件 & 记录与核对方法\\\midrule
+\code{roles/timing.csv} & 每种模式、每组参数各记录 1,200 次注册和认证。两列分别统计，同一行不代表同一凭据。\\
+\code{roles/meta.json} & 补测顺序、环境、时间、负载及摘要。\\
+模式目录的 \code{ipc.csv} & 默认参数@initial@的 6 批三进程认证，共 1,200 条。\\
+\code{combined.csv} & 模式目录下 3,600 条进程内记录。注册与认证各累加四个连续阶段，参与方用时已含在其中。\\
+\code{web.csv}、\code{meta.json} & 模式目录下 18 批独立认证的分段总时间，以及同目录三份 CSV 的摘要和运行环境。\\
+\code{web512.csv} 等 & 逐次独立认证，每组参数下两种模式各 1,000 次。\\
+@extraarchives@
+\bottomrule\end{tabularx}\par\endgroup
+各文件以纳秒记录耗时。逐次记录除以 1000 换算为微秒，分批记录还需除以该批会话数。重建时核对处理器、内存、操作系统、架构、编译条件和时钟。
+
+\section{评估结论}
+\textbf{三进程时延}\quad 默认参数下，注册平均 @ipcreg@ 微秒，认证平均 @ipcauth@ 微秒，认证 P95 为 @ipc95@ 微秒。@initial@与@extended@分别有 @oldslow@ 次和 @newslow@ 次认证超过 1 毫秒，两次各测 1,200 次。
+
+@finalnote@
+
+\textbf{独立认证}\quad 类别 5 的逐次计时中，@focusmode@方案平均用时 @sequential@ 微秒，Dilithium5 平均用时 @sigtime@ 微秒。
+
+\textbf{通信与存储}\quad 一次认证的协议字段共 @fullauth@ 字节，分角色接口传递 @authframe@ 字节，三进程示例合计 @authwire@ 字节。设备每增加一个凭据位置，快照增加 3338 字节。同一站点每增加一个账户，快照增加 3416 字节。

@@ -1,165 +1,549 @@
-\documentclass[UTF8,11pt,fontset=fandol]{ctexart}
-\usepackage[a4paper,left=22mm,right=22mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
-\usepackage{booktabs,tabularx,xcolor,fancyhdr,pgfplots,fvextra,hyperref}
+\documentclass[UTF8,12pt,fontset=fandol]{ctexart}
+\usepackage[a4paper,left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fvextra,tikz,pgfplots,fancyhdr,hyperref}
 \pgfplotsset{compat=1.18}
-\definecolor{ink}{HTML}{173752}
-\definecolor{accent}{HTML}{00776F}
-\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=ink}
+\definecolor{accent}{HTML}{244F61}
+\definecolor{dimtext}{HTML}{485459}
+\usetikzlibrary{patterns.meta}
+\tikzset{
+ segment/.style={draw=black!75,line width=.35pt},
+ marksA/.style={segment,fill=white},
+ marksB/.style={segment,fill=accent!18},
+ marksC/.style={segment,pattern={Lines[angle=45,distance=4pt,line width=.44pt]},pattern color=accent},
+ marksD/.style={segment,fill=accent},
+ guide/.style={black!21,line width=.35pt}}
+\newcommand{\keymark}[2]{\tikz[baseline=.35pt]\draw[#1] (0,0) rectangle (.50,.26);\hspace{.36em}#2}
+\hypersetup{hidelinks,pdftitle={新型双因子三方组合认证协议性能评估报告}}
 \pagestyle{fancy}\fancyhf{}
-\fancyhead[L]{\small\color{ink}新型双因子三方组合认证协议}
-\fancyhead[R]{\small\color{accent}性能评估报告}
-\fancyfoot[L]{\small\color{ink}C11\quad /\quad Kyber \quad /\quad CPace}
-\fancyfoot[R]{\thepage}
-\ctexset{section/format=\Large\bfseries\color{ink},subsection/format=\large\bfseries\color{accent}}
+\fancyhead[L]{\small\color{dimtext}新型双因子三方组合认证协议}
+\fancyhead[R]{\small\color{dimtext}性能评估报告}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\ctexset{section/format=\LARGE\bfseries,section/beforeskip=14pt,section/afterskip=6pt,
+subsection/format=\large\bfseries,subsection/beforeskip=11pt,subsection/afterskip=4pt}
 \setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.36}
 \setlength{\emergencystretch}{3em}
-\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\sub}[1]{\subsection*{#1}}
-\newcommand{\page}[1]{\clearpage\section{#1}}
-\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=leftline,rulecolor=\color{accent},xleftmargin=8pt,framesep=6pt,breaklines=true}
+\renewcommand{\arraystretch}{1.34}
+\setcounter{tocdepth}{1}
+\raggedbottom
+\newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\sub}[1]{\subsection{#1}}
+\newcommand{\newtopic}[1]{\clearpage\subsection{#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=none,xleftmargin=7pt,breaklines=true}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\tabletitle}[2]{\par\refstepcounter{table}\label{tab:#1}{\small\bfseries 表~\thetable\quad #2\par}\nobreak\vspace{1pt}}
+\newcommand{\figtitle}[2]{\par\refstepcounter{figure}\label{fig:#1}{\small 图~\thefigure\quad #2\par}}
 \begin{document}
-{\color{accent}\large 性能评估报告}\par
-{\LARGE\bfseries\color{ink} 新型双因子三方组合认证协议}\par
-\textcolor{accent}{\rule{\linewidth}{1.1pt}}\par
+\thispagestyle{empty}
+\vspace*{15mm}
+\begin{center}
+{\fontsize{23}{34}\selectfont\bfseries 新型双因子三方组合认证协议\par}
+\vspace{4mm}
+{\fontsize{26}{34}\selectfont\bfseries 性能评估报告\par}
+\vspace{8mm}
+{\color{accent}\rule{41mm}{1pt}\par}
+\end{center}
+\vspace{8mm}
+{\setlength{\parskip}{8pt}\tableofcontents}
 
-\section{评估目标与实验设计}
-本报告评估双因子模式。一次认证从服务器生成挑战开始，到服务器给出结果并清理本轮临时状态结束。默认 Kyber1024 配置下，注册均值为 430.757 微秒，认证均值为 541.424 微秒，认证的第 95 百分位为 565.966 微秒。
-\sub{研究问题}
-评估分三个层次。首先分离一次性配置与经常发生的认证操作。其次按阶段及参与方定位主要开销。最后在固定 CTAP 绑定流程下，比较不同 Kyber 参数和两种认证模式，核算消息及长期凭据大小。
+\clearpage\section{评估概述}
+双因子组合认证协议使用认证器持有的凭据和用户生物特征。服务器核对验证符与计数器，再将本次特征与注册参考进行比对。两项验证均通过时，服务器接受认证。
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-实验项 & 配置 \\ \midrule
-平台 & macOS 14.4.1，arm64，单进程顺序调用，Apple Clang 15.0.0，C11，-O2。 \\
-依赖 & liboqs 0.10.0-dev、libsodium、OpenSSL 3 与系统 CommonCrypto。 \\
-本地授权 & P-256 设置 PIN，CPace 使用 Ristretto255 与 SHA-512，每次注册和认证分别绑定一次。 \\
-设备证明 & 注册生成 Kyber 凭据，认证执行封装、解封装及消息认证。 \\
-特征处理 & 双因子计时输入固定为 64 字节零向量，阈值 150。单因子不传特征。 \\
-计时器 & \code{CLOCK_MONOTONIC_RAW}，记录纳秒，汇总换算为微秒。 \\
-\bottomrule\end{tabularx}}\par
+默认参数为 ML-KEM-1024。表~\ref{tab:overview} 列出三进程分角色调用与进程内模拟的注册和认证时延。
 
-\sub{样本与计时边界}
-每种模式预热 30 轮。正式实验按轮次交替两种模式的先后顺序，各记录 1000 轮。每轮重新建立设备和账户，依次设置、注册并认证一次。服务器初始化及长期密钥生成、通道绑定随机值生成均在对应计时窗口外。
+\par\begingroup\small\centering
+\tabletitle{overview}{默认参数下的注册与认证时间（微秒，各 1,200 次）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule
+调用方式 & 注册均值 & 注册 P95 & 认证均值 & 认证 P95\\\midrule
+三进程分角色调用 & 769.35 & 853.16 & 852.19 & 918.39\\
+进程内模拟 & 660.41 & 717.46 & 776.17 & 838.15\\
+\bottomrule\end{tabularx}\par\endgroup
 
-原型在本机模拟三方交互，未计入网络、硬件传输、用户输入和图像处理。实验反映给定构建下的本地计算开销。未记录处理器频率、温度或后台负载，跨机器比较需重新测量。
-\page{操作延迟与阶段分解}
-\sub{表 1\quad 主要操作的耗时分布（微秒）}
+三进程计时从客户端发出请求到收到服务器结果，包含本机管道通信与进程调度。进程内计时用于分解各阶段的计算开销。两组实验的计时起点和凭据复用方式不同，时延差值中也包含这些影响。
 
-{\small\begin{tabularx}{\linewidth}{Xrrrrr}\toprule
-操作 & 均值 & 样本标准差 & P50 & P95 & P99 \\ \midrule
-设备设置 & 101.294 & 4.656 & 101.833 & 107.416 & 116.252 \\
-注册 & 430.757 & 16.391 & 434.042 & 451.542 & 464.051 \\
-认证 & 541.424 & 19.819 & 545.083 & 565.966 & 577.416 \\
-\bottomrule\end{tabularx}}\par
+在独立 WebAuthn 认证对照中，双因子方案平均用时 392.06 微秒，Dilithium5 签名方案为 457.27 微秒。两者的计时范围见第~\ref{sigtest} 节。
 
-设置包含启动和 PIN 配置。注册与认证均按每轮四段时间求和，再统计各分位数。采用线性插值计算经验分位数，保留所有正式样本。认证均值的近似 95\% 置信区间为 540.194 至 542.653 微秒，按 $\bar x\pm 1.962s/\sqrt{1000}$ 计算。连续采样可能相关，该区间仅反映本次运行内的波动。
-\sub{表 2\quad 阶段均值及其占比}
+三进程示例完成一次注册和一次认证分别传递 14300 和 14364 字节。认证中，WebAuthn 的逻辑通信量为 10243 字节，CTAP 为 2496 字节。
 
-{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
-阶段 & 注册（微秒） & 占比 (\%) & 认证（微秒） & 占比 (\%) \\ \midrule
-生成挑战 & 1.115 & 0.259 & 45.713 & 8.443 \\
-CPace 绑定 & 143.802 & 33.383 & 143.940 & 26.585 \\
-构造应答 & 235.956 & 54.777 & 251.168 & 46.390 \\
-验证及清理 & 49.885 & 11.581 & 100.603 & 18.581 \\
-\bottomrule\end{tabularx}}\par
+\section{实验环境与测试方法}
+\sub{运行环境}
+\par\begingroup\small\centering
+\tabletitle{t1}{硬件、软件及计时器}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule 项目 & 配置\\\midrule
+处理器与内存 & Apple M3 Pro，arm64，18 GB\\
+系统与编译 & macOS 14.4.1，Apple clang version 15.0.0 (clang-1500.3.9.4)，C11，\code{-O2}\\
+密码库 & liboqs（提交 \code{154ae5cc}），libsodium 1.0.19。ML-KEM 采用项目适配的便携 C 实现。\\
+参数 & ML-KEM-512、768、1024 对应 NIST 安全类别 1、3、5。首次配置与 TEMPO 固定使用 ML-KEM-768。站点及一次性密钥对与凭据同组。\\
+计时器 & CLOCK\_MONOTONIC\_RAW，标称分辨率 42 纳秒。连续读取的最小正间隔为 41 纳秒。\\
+\bottomrule\end{tabularx}\par\endgroup
+\newtopic{计时范围与样本安排}\label{scope}
+\par\begingroup\small\centering
+\tabletitle{scope}{不同测试所记录的操作及凭据使用方式}
+\begin{tabularx}{.98\linewidth}{@{}lXX@{}}\toprule
+测试 & 计时范围 & 凭据与样本\\\midrule
+三进程注册 & 发送 \code{START} 至收到 \code{RESULT} & 每轮新建设备和账户，配置后注册\\
+三进程认证 & 发送 \code{START} 至收到 \code{RESULT} & 每批复用最后一次注册的凭据\\
+进程内模拟 & 在场确认后至临时状态清理结束 & 每轮在新设备上先注册，再认证一次\\
+独立认证 & 从生成挑战到验证响应 & 分批计时使用不同凭据，逐次计时复用同一凭据\\
+\bottomrule\end{tabularx}\par\endgroup
+三组参数按六种排列轮换顺序。每组测 6 批，每批预热 30 次，记录 200 次。设备发行、进程启动、人工操作、外部网络和持久化写入均在计时范围之外。双因子计时使用 64 字节合成特征，注册时每字节为 \code{0x00}，认证时为 \code{0x03}，汉明距离为 128 位，阈值为 150 位。配对计时的输入另见表~\ref{tab:paired}。
 
-注册阶段的挑战不携带设备封装密文。认证时服务器使用已登记的设备公钥生成密文，设备解封后生成证明。两种操作均需完成一次 CPace 交换。双因子认证还需加密本轮特征，服务器分别打开本轮和注册时的密文，再计算距离。
-\sub{按参与方归集}
+\section{三进程注册与认证}
+\sub{分角色接口的操作时延}
+\code{examples/roles_ipc.c} 分别启动服务器、认证器和客户端。客户端通过两对命名管道交换消息。认证器模拟在场确认，服务器返回结果后结束本次计时。
+\par\begingroup\small\centering
+\tabletitle{ipc}{本机三进程时延（微秒）及超过 1 毫秒的次数}
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{.99\linewidth}{@{}lXrrrrrr@{}}\toprule
+参数组 & 操作 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
+512 & 注册 & 572.96 & 571.54 & 601.75 & 617.52 & 886.38 & 0 \\
+ & 认证 & 604.63 & 608.77 & 646.68 & 668.01 & 745.67 & 0 \\
+\midrule 768 & 注册 & 644.13 & 642.96 & 675.62 & 700.39 & 1617.71 & 1 \\
+ & 认证 & 680.26 & 670.42 & 740.96 & 762.43 & 926.21 & 0 \\
+\midrule 1024 & 注册 & 769.35 & 751.79 & 853.16 & 1223.81 & 2953.08 & 31 \\
+ & 认证 & 852.19 & 842.44 & 918.39 & 975.38 & 5438.71 & 11 \\
+\bottomrule\end{tabularx}\par\endgroup
+每行汇总 1,200 次操作。对升序排列的 $n$ 个样本，按位置 $1+p(n-1)$ 线性插值计算分位数。P95 和 P99 分别取 $p=0.95$ 和 $0.99$。
 
-{\small\begin{tabularx}{\linewidth}{Xrrr}\toprule
-操作 & 令牌 T（微秒） & 服务器 S（微秒） & 客户端及调度（微秒） \\ \midrule
-注册 & 165.236 & 50.879 & 214.642 \\
-认证 & 179.083 & 146.209 & 216.131 \\
-\bottomrule\end{tabularx}}\par
+\newtopic{默认参数下的两次认证测量}
+首测只测 ML-KEM-1024，每批新注册一份凭据。复测覆盖三组参数，每批用最后一次注册的凭据继续认证。两次测量均为 6 批，每批预热 30 次后连续记录 200 次。注册时延取自三组参数的实验。
+\par\begingroup\small\centering
+\tabletitle{ipcdist}{ML-KEM-1024 的时延分布（微秒）}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{.99\linewidth}{@{}Xrrrrrr@{}}\toprule
+项目 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
+首测认证 & 894.11 & 859.81 & 932.43 & 1997.95 & 4850.29 & 50 \\
+复测认证 & 852.19 & 842.44 & 918.39 & 975.38 & 5438.71 & 11 \\
+本次注册 & 769.35 & 751.79 & 853.16 & 1223.81 & 2953.08 & 31 \\
+\bottomrule\end{tabularx}\par\endgroup
 
-令牌计时嵌入绑定和应答，服务器计时覆盖挑战及验证。客户端列为剩余时间，包含状态复制、清理与计时调用。各列无法直接推算独立硬件上的并行延迟。
-\page{认证时延分布与参数对照}
-\sub{图 1\quad 认证时延的经验分位曲线}
+\sub{批次间的时延波动}
+\par\begingroup\small\centering
+\tabletitle{ipcbatches}{每批平均时延（微秒）及超过 1 毫秒的次数}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule
+& \multicolumn{2}{c}{首测认证} & \multicolumn{2}{c}{复测认证} & \multicolumn{2}{c}{本次注册}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+批次 & 均值 & 次数 & 均值 & 次数 & 均值 & 次数\\\midrule
+1 & 1115.05 & 48 & 894.83 & 0 & 750.68 & 0 \\
+2 & 845.10 & 0 & 841.43 & 0 & 751.07 & 0 \\
+3 & 873.78 & 0 & 837.28 & 2 & 880.19 & 31 \\
+4 & 844.41 & 0 & 894.93 & 8 & 763.44 & 0 \\
+5 & 847.27 & 0 & 803.72 & 1 & 741.23 & 0 \\
+6 & 839.03 & 2 & 840.97 & 0 & 729.47 & 0 \\
+\bottomrule\end{tabularx}\par\endgroup
+\textbf{认证}\quad 首测中，超过 1 毫秒的记录共 50 次，其中 48 次出现在第 1 批。复测中，超过 1 毫秒的记录共 11 次，其中 8 次出现在第 4 批。复测的 P99 从 1997.95 降至 975.38 微秒，单次最大值则从 4850.29 升至 5438.71 微秒。
+
+\textbf{注册}\quad 超过 1 毫秒的记录共 31 次，均在第 3 批。每次注册均启动三个新进程，计时从设备配置完成后的注册请求开始。
+
+复测记录了各组开始和结束时的一分钟系统平均负载。默认参数下，采样值介于 2.58 和 3.36 之间。首测没有同期负载记录，个别较慢请求的原因尚不能确定。
+
+\clearpage\section{进程内计算开销}
+\sub{首次配置、注册与认证}
+测试程序 \code{tests/benchmark/single.c} 每轮新建设备和账户。首次配置计量 \code{provision()} 的完整调用。注册和认证分别通过 \code{transact()} 调用分角色接口，统计从在场确认完成到临时状态清理结束的时间。
+\par\begingroup\small\centering
+\tabletitle{t2}{ML-KEM-1024 下的进程内耗时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 操作 & 均值 & 样本标准差 & 中位数 & P95 & P99 & 最大值\\\midrule
+首次配置 & 90.38 & 5.15 & 88.33 & 102.09 & 107.67 & 118.67 \\
+注册 & 660.41 & 26.04 & 650.65 & 717.46 & 734.97 & 769.71 \\
+认证 & 776.17 & 29.01 & 765.33 & 838.15 & 859.13 & 909.58 \\
+\bottomrule\end{tabularx}\par\endgroup
+默认参数下，1,200 次进程内认证中有 0 次超过 1 毫秒。
+\sub{注册与认证的时间分布}
+\par\begingroup\small\centering
+\tabletitle{t3}{默认参数下各阶段的平均用时与占比}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 阶段 & 注册（微秒） & 占比（\%） & 认证（微秒） & 占比（\%）\\\midrule
+生成挑战 & 1.21 & 0.18 & 46.42 & 5.98 \\
+TEMPO 绑定 & 354.92 & 53.74 & 353.86 & 45.59 \\
+生成响应 & 249.83 & 37.83 & 267.87 & 34.51 \\
+验证与清理 & 54.45 & 8.24 & 108.02 & 13.92 \\
+\bottomrule\end{tabularx}\par\endgroup
+注册时，服务器核验参考特征密文并保存密文与凭据公钥。认证时，认证器计算验证符，客户端加密盲化后的特征。服务器验证凭据后，解密本次特征与注册参考并计算汉明距离。
+
+每次注册和认证都重新执行 TEMPO 绑定，绑定用时占比分别为 53.7\% 和 45.6\%。
 \begin{center}
 \begin{tikzpicture}
-\begin{axis}[width=.94\linewidth,height=6.6cm,grid=major,grid style={gray!18},tick label style={font=\small},xlabel={百分位},ylabel={认证耗时（微秒）},xmin=0,xmax=100]
-\addplot[accent,very thick,no marks] coordinates {(1,500.615) (2,506.671) (3,507.828) (4,508.54) (5,509.123) (6,509.414) (7,509.667) (8,510.209) (9,510.906) (10,511.437) (11,511.875) (12,512.703) (13,513.447) (14,514.744) (15,516.267) (16,517.07) (17,519.034) (18,520.292) (19,521.669) (20,522.825) (21,523.757) (22,524.607) (23,526.573) (24,528.365) (25,529.656) (26,531.332) (27,532.326) (28,533.62) (29,534.88) (30,536.196) (31,537.798) (32,538.973) (33,541.223) (34,541.75) (35,542.402) (36,542.735) (37,542.958) (38,543.209) (39,543.4) (40,543.542) (41,543.691) (42,543.875) (43,544) (44,544.209) (45,544.333) (46,544.462) (47,544.625) (48,544.75) (49,544.959) (50,545.083) (51,545.292) (52,545.395) (53,545.541) (54,545.686) (55,545.916) (56,546.125) (57,546.268) (58,546.535) (59,546.851) (60,547) (61,547.141) (62,547.308) (63,547.515) (64,547.75) (65,548.098) (66,548.223) (67,548.473) (68,549.013) (69,549.667) (70,549.917) (71,550.417) (72,550.637) (73,551.083) (74,551.375) (75,552.041) (76,552.583) (77,553.132) (78,553.667) (79,554.134) (80,554.934) (81,555.583) (82,556.216) (83,556.716) (84,557.104) (85,557.834) (86,558.423) (87,559) (88,559.312) (89,560.088) (90,561.021) (91,561.629) (92,562.625) (93,563.965) (94,565.007) (95,565.966) (96,567.299) (97,569.005) (98,570.846) (99,577.416)};
+\begin{axis}[width=.98\linewidth,height=4.55cm,axis lines*=left,ymajorgrids,
+grid style={black!15},tick style={draw=none},tick label style={font=\small},scaled y ticks=false,
+legend style={at={(.5,1.04)},anchor=south,draw=none,font=\small},legend columns=-1,
+xtick={1,10,25,50,75,90,99},xticklabels={P1,P10,P25,P50,P75,P90,P99},
+enlarge x limits=.018,ylabel={耗时（微秒）},ylabel style={font=\small}]
+\addplot[black,solid,thick,no marks] coordinates {(1,526.2090) (2,526.7492) (3,526.8750) (4,527.0813) (5,527.2910) (6,527.4135) (7,527.5830) (8,527.7500) (9,527.9170) (10,528.0000) (11,528.0785) (12,528.2089) (13,528.3277) (14,528.4170) (15,528.5830) (16,528.7014) (17,528.8330) (18,529.0000) (19,529.2080) (20,529.2920) (21,529.4494) (22,529.5830) (23,529.7500) (24,530.0000) (25,530.2397) (26,530.5837) (27,531.1969) (28,531.5410) (29,532.1667) (30,532.8375) (31,533.3620) (32,533.8206) (33,534.4025) (34,534.6111) (35,534.9017) (36,535.1932) (37,535.5265) (38,535.9105) (39,536.2756) (40,536.5840) (41,536.8340) (42,537.2744) (43,537.5659) (44,538.0000) (45,538.1666) (46,538.4585) (47,538.7085) (48,539.0830) (49,539.4799) (50,540.0210) (51,540.4786) (52,540.8117) (53,541.3310) (54,541.8939) (55,542.3519) (56,542.9584) (57,543.3101) (58,543.6670) (59,544.2080) (60,544.6834) (61,545.0830) (62,545.4895) (63,545.8492) (64,546.4620) (65,547.1540) (66,547.5143) (67,548.3469) (68,548.6650) (69,549.6355) (70,550.2626) (71,551.3872) (72,551.8455) (73,552.9170) (74,554.1250) (75,554.8853) (76,555.5518) (77,557.0382) (78,558.0040) (79,558.8750) (80,559.6752) (81,560.7160) (82,561.8069) (83,563.0000) (84,564.0420) (85,565.5063) (86,567.0350) (87,569.0053) (88,570.4100) (89,573.5420) (90,575.3506) (91,578.1773) (92,581.2533) (93,583.6539) (94,587.6450) (95,591.8587) (96,597.2500) (97,600.7935) (98,606.8380) (99,615.3544)};
+\addplot[black,dashed,thick,no marks] coordinates {(1,623.4586) (2,623.9572) (3,624.1250) (4,624.3734) (5,624.4979) (6,624.6250) (7,624.7471) (8,624.7920) (9,624.9543) (10,625.0840) (11,625.2090) (12,625.2920) (13,625.4169) (14,625.5000) (15,625.6250) (16,625.7080) (17,625.8260) (18,625.9168) (19,626.0000) (20,626.1250) (21,626.2824) (22,626.3750) (23,626.5420) (24,626.6670) (25,626.7500) (26,626.9167) (27,627.0299) (28,627.3215) (29,627.4881) (30,627.7787) (31,628.0993) (32,628.4036) (33,628.8195) (34,629.0968) (35,629.5539) (36,629.9580) (37,630.3443) (38,630.6765) (39,630.9006) (40,631.2998) (41,631.7920) (42,632.1666) (43,632.4590) (44,632.8750) (45,633.2500) (46,633.5647) (47,634.1467) (48,634.6670) (49,635.1250) (50,635.6250) (51,636.1036) (52,636.4590) (53,636.7697) (54,637.1250) (55,637.5834) (56,638.1430) (57,638.4761) (58,638.8092) (59,639.4090) (60,639.8750) (61,640.3330) (62,640.9160) (63,641.5000) (64,641.8629) (65,642.7083) (66,643.6670) (67,644.2083) (68,644.8330) (69,645.3880) (70,646.3999) (71,647.1369) (72,647.6785) (73,648.3750) (74,649.1250) (75,649.7500) (76,650.4151) (77,651.3434) (78,652.0412) (79,653.1250) (80,654.0334) (81,655.3987) (82,656.5000) (83,657.2364) (84,658.1870) (85,658.9543) (86,659.9698) (87,661.0574) (88,662.1300) (89,663.4901) (90,664.6292) (91,665.5532) (92,666.5486) (93,668.0449) (94,670.5510) (95,672.5524) (96,675.9740) (97,683.9655) (98,688.9648) (99,696.0013)};
+\addplot[black,densely dotted,thick,no marks] coordinates {(1,747.9577) (2,748.4581) (3,748.7910) (4,748.9153) (5,749.2080) (6,749.3330) (7,749.4971) (8,749.6669) (9,749.8339) (10,750.0419) (11,750.2500) (12,750.4170) (13,750.6670) (14,750.7920) (15,751.0420) (16,751.2090) (17,751.3260) (18,751.4924) (19,751.7002) (20,751.9498) (21,752.1250) (22,752.5000) (23,752.6566) (24,752.9798) (25,753.3235) (26,753.6872) (27,753.9170) (28,754.1545) (29,754.4041) (30,754.7787) (31,755.1533) (32,755.6116) (33,756.0695) (34,756.7480) (35,757.1517) (36,757.6250) (37,758.1670) (38,758.6090) (39,759.2750) (40,759.7336) (41,760.1908) (42,760.5420) (43,761.2553) (44,761.8565) (45,762.1666) (46,762.7080) (47,763.3360) (48,764.2102) (49,764.7714) (50,765.3330) (51,766.0201) (52,766.8947) (53,767.9140) (54,768.8109) (55,769.9917) (56,771.1015) (57,771.8091) (58,772.8086) (59,773.5000) (60,774.6582) (61,775.7664) (62,776.5055) (63,777.2920) (64,778.0420) (65,778.9733) (66,779.7372) (67,780.7225) (68,781.4721) (69,782.3750) (70,783.2206) (71,784.1071) (72,785.2312) (73,786.0644) (74,787.0527) (75,788.0312) (76,789.8340) (77,790.7787) (78,792.3842) (79,793.2920) (80,795.3000) (81,797.7137) (82,799.9656) (83,802.9054) (84,807.9017) (85,810.8589) (86,814.5164) (87,817.6900) (88,819.5000) (89,821.6341) (90,824.1417) (91,826.6773) (92,829.5134) (93,833.4822) (94,835.8480) (95,838.1479) (96,840.6106) (97,844.9580) (98,852.0880) (99,859.1321)};
+\legend{ML-KEM-512,ML-KEM-768,ML-KEM-1024}
 \end{axis}
 \end{tikzpicture}
+\figtitle{percentile}{三组凭据参数下进程内认证耗时的分位数}
+\end{center}
+\newtopic{各参与方的运行时间}
+\par\begingroup\small\centering
+\tabletitle{t4}{三组凭据参数下各参与方的平均用时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}lXrrrr@{}}\toprule 参数组 & 操作 & 认证器 & 客户端及其他 & 服务器 & 合计\\\midrule
+512 & 注册 & 201.31 & 262.09 & 26.40 & 489.80 \\
+512 & 认证 & 212.30 & 263.21 & 70.94 & 546.45 \\
+768 & 注册 & 223.45 & 295.89 & 38.86 & 558.20 \\
+768 & 认证 & 236.44 & 297.83 & 106.52 & 640.79 \\
+1024 & 注册 & 257.65 & 347.14 & 55.62 & 660.41 \\
+1024 & 认证 & 273.86 & 347.90 & 154.40 & 776.17 \\
+\bottomrule\end{tabularx}\par\endgroup
+认证器时间为两次 \code{device_step()} 之和。服务器时间包括生成挑战及 \code{server_finish()}。总时间扣除这两项后计入“客户端及其他”，包括客户端计算、消息复制和句柄清理。各列独立四舍五入。
+\sub{参数变化对认证时间的影响}
+\begin{center}
+{\small \keymark{marksA}{生成挑战}\quad\keymark{marksB}{TEMPO 绑定}\quad\keymark{marksC}{生成响应}\quad\keymark{marksD}{验证与清理}\par}\vspace{3pt}
+\begin{tikzpicture}[font=\small]
+\node at (11.55,.65) {合计};
+\node[left,font=\footnotesize] at (-.27,.65) {耗时（微秒）};
+\draw[guide] (0.0000,.35) -- (0.0000,-3.95);
+\node[font=\footnotesize] at (0.0000,.65) {0};
+\draw[guide] (2.0500,.35) -- (2.0500,-3.95);
+\node[font=\footnotesize] at (2.0500,.65) {200};
+\draw[guide] (4.1000,.35) -- (4.1000,-3.95);
+\node[font=\footnotesize] at (4.1000,.65) {400};
+\draw[guide] (6.1500,.35) -- (6.1500,-3.95);
+\node[font=\footnotesize] at (6.1500,.65) {600};
+\draw[guide] (8.2000,.35) -- (8.2000,-3.95);
+\node[font=\footnotesize] at (8.2000,.65) {800};
+\draw[guide] (10.2500,.35) -- (10.2500,-3.95);
+\node[font=\footnotesize] at (10.2500,.65) {1000};
+\node[left] at (-.08,-0.2000) {ML-KEM-512};
+\path[fill=white,postaction={marksA}] (0.00000,-0.5900) rectangle (0.20731,0.1900);
+\path[fill=white,postaction={marksB}] (0.20731,-0.5900) rectangle (3.84358,0.1900);
+\node[fill=white,inner sep=2.5pt] at (2.0254,-0.2000) {64.9\%};
+\path[fill=white,postaction={marksC}] (3.84358,-0.5900) rectangle (5.08085,0.1900);
+\path[fill=white,postaction={marksD}] (5.08085,-0.5900) rectangle (5.60110,0.1900);
+\node at (11.55,-0.2000) {546.45};
+\node[left] at (-.08,-1.7800) {ML-KEM-768};
+\path[fill=white,postaction={marksA}] (0.00000,-2.1700) rectangle (0.31827,-1.3900);
+\path[fill=white,postaction={marksB}] (0.31827,-2.1700) rectangle (3.91688,-1.3900);
+\node[fill=white,inner sep=2.5pt] at (2.1176,-1.7800) {54.8\%};
+\path[fill=white,postaction={marksC}] (3.91688,-2.1700) rectangle (5.79408,-1.3900);
+\path[fill=white,postaction={marksD}] (5.79408,-2.1700) rectangle (6.56811,-1.3900);
+\node at (11.55,-1.7800) {640.79};
+\node[left] at (-.08,-3.3600) {ML-KEM-1024};
+\path[fill=white,postaction={marksA}] (0.00000,-3.7500) rectangle (0.47581,-2.9700);
+\path[fill=white,postaction={marksB}] (0.47581,-3.7500) rectangle (4.10289,-2.9700);
+\node[fill=white,inner sep=2.5pt] at (2.2893,-3.3600) {45.6\%};
+\path[fill=white,postaction={marksC}] (4.10289,-3.7500) rectangle (6.84852,-2.9700);
+\path[fill=white,postaction={marksD}] (6.84852,-3.7500) rectangle (7.95571,-2.9700);
+\node at (11.55,-3.3600) {776.17};
+\end{tikzpicture}
+\figtitle{phase}{不同凭据参数下的认证阶段耗时与 TEMPO 绑定占比}
+\end{center}
+凭据参数从 ML-KEM-512 调至 ML-KEM-1024 后，认证均值从 546.45 变为 776.17 微秒。生成挑战和响应的合计用时从 140.93 变为 314.29 微秒。绑定使用固定参数，三组绑定均值相差至多 3.68 微秒，所占比例从 64.92\% 变为 45.6\%。
+
+\newtopic{独立 WebAuthn 认证}
+独立认证使用已注册凭据，计时涵盖挑战生成、响应准备、认证器处理和服务器验证。每批按阶段处理 200 个会话，各阶段用时除以会话数得到单次均值。表~\ref{tab:t5} 末列列出同组进程内组合认证均值。
+\par\begingroup\small\centering
+\tabletitle{t5}{分批计时的独立认证与组合认证（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 认证器 & 客户端 & 服务器 & 独立认证 & 组合认证\\\midrule
+512 & 45.81 & 61.47 & 73.90 & 181.18 & 546.45 \\
+768 & 70.70 & 96.51 & 111.43 & 278.65 & 640.79 \\
+1024 & 105.10 & 145.08 & 162.04 & 412.21 & 776.17 \\
+\bottomrule\end{tabularx}\par\endgroup
+服务器时间包括生成挑战、验证凭据和比对特征。响应阶段单独累计认证器耗时，其余计入客户端，包含一次性密钥生成、盲化因子处理和特征加密。
+
+\sub{两种独立认证计时方法}
+\par\begingroup\small\centering
+\tabletitle{webtests}{独立认证平均用时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrr@{}}\toprule 参数组 & 分批计时（1,200 次） & 逐次计时（1,000 次）\\\midrule
+512 & 181.18 & 185.33 \\
+768 & 278.65 & 274.09 \\
+1024 & 412.21 & 392.06 \\
+\bottomrule\end{tabularx}\par\endgroup
+分批计时每批注册 200 份凭据，每份使用一次。逐次计时复用同一凭据，每次更新挑战和连接状态。下章的签名对照采用逐次计时结果。
+\sub{单因子与双因子的配对计时}
+\par\begingroup\small\centering
+\tabletitle{paired}{同轮两种模式的组合认证均值与差值（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 参数组 & 单因子 & 双因子 & 双因子增量 & 均值比（倍）\\\midrule
+ML-KEM-512 & 402.81 & 536.67 & 133.86 & 1.33 \\
+ML-KEM-768 & 442.94 & 656.59 & 213.66 & 1.48 \\
+ML-KEM-1024 & 460.22 & 762.22 & 302.00 & 1.66 \\
+\bottomrule\end{tabularx}\par\endgroup
+每种模式预热 30 轮，记录 1,000 轮，交替执行两种模式。双因子使用两份全零特征，汉明距离为 0。增量包括盲化因子传递、特征加解密和匹配。
+\clearpage\section{独立认证的计算开销比较}
+\sub{测试方法}\label{sigtest}
+每种方案预热 30 次，再对同一凭据连续完成 1,000 次认证。KEM 的单、双因子模式轮换先后顺序，签名方案按算法逐组计时。计时包括挑战生成、客户端准备、认证器响应和服务器验证。注册、PIN 授权、消息编解码、进程通信和特征提取均在计时范围之外。
+
+\par\begingroup\small\centering
+\tabletitle{comparisons}{双因子方案与签名方案的独立认证平均用时（微秒）}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{.99\linewidth}{@{}lXrrrr@{}}\toprule
+类别 & 方案 & 认证器 $T$ & 客户端 $C$ & 服务器 $S$ & 总耗时\\\midrule
+1 & \textbf{ML-KEM-512} & 47.42 & 63.50 & 74.41 & 185.33 \\
+2* & Dilithium2 & 173.08 & 0.24 & 43.49 & 216.81 \\
+1 & Falcon-512 & 2456.47 & 0.23 & 25.59 & 2482.28 \\
+1 & SPHINCS+ 128f & 24697.81 & 0.43 & 1467.45 & 26165.70 \\
+\midrule 3 & \textbf{ML-KEM-768} & 69.78 & 95.93 & 108.38 & 274.09 \\
+3 & Dilithium3 & 274.75 & 0.24 & 67.45 & 342.44 \\
+3 & SPHINCS+ 192f & 41901.26 & 0.78 & 2245.06 & 44147.09 \\
+\midrule 5 & \textbf{ML-KEM-1024} & 100.00 & 139.44 & 152.63 & 392.06 \\
+5 & Dilithium5 & 346.47 & 0.26 & 110.53 & 457.27 \\
+5 & Falcon-1024 & 5462.72 & 0.26 & 52.41 & 5515.39 \\
+5 & SPHINCS+ 256f & 84980.55 & 0.66 & 2253.15 & 87234.37 \\
+\bottomrule\end{tabularx}\par\endgroup
+加粗行采用本报告的双因子方案。Dilithium2 属于类别 2，星号表示将它列在首组供跨类别参考。Falcon 无类别 3 参数。SPHINCS+ 采用 SHAKE 的 128f、192f、256f simple 参数。
+
+\sub{各参与方的计时边界}
+认证器生成应答，客户端校验站点并准备消息，服务器生成挑战并验证响应。签名方案由认证器对认证数据和客户端数据摘要签名，服务器验签。双因子方案分别在认证器调用前后执行客户端计算，因此从整个响应阶段中扣除认证器用时，得到客户端用时。
+
+每轮核对 $RT(T)+RT(C)+RT(S)$ 与总耗时。先按纳秒求均值，再换算为微秒。部分客户端操作只有数百纳秒，微小差异需结合计时器分辨率解读。
+
+\newtopic{认证器与三方总耗时}
+图~\ref{fig:ratio} 以同组 ML-KEM 的用时为基准。每个点为签名方案耗时均值除以本组基准均值。比值为 2 表示该项签名方案平均用时为基准的两倍。
+\begin{center}
+{\small \tikz[baseline=-.5pt]\fill[accent](0,0)circle(2.9pt);\quad 认证器耗时比
+\qquad\tikz[baseline=-.5pt]\draw[line width=.85pt,fill=white](0,0)circle(2.65pt);\quad 三方总耗时比\par}
+\vspace{3mm}
+\begin{tikzpicture}[font=\small,inner sep=1.3pt]
+\node[anchor=west] at (0,.88) {参数};
+\node[anchor=west] at (1.25,.88) {签名方案};
+\node at (12.08,.88) {认证器};
+\node at (14.33,.88) {总耗时};
+\draw[guide] (4.350,.43) -- (4.350,-6.05);
+\node at (4.350,.88) {$10^{0}$};
+\draw[guide] (6.500,.43) -- (6.500,-6.05);
+\node at (6.500,.88) {$10^{1}$};
+\draw[guide] (8.650,.43) -- (8.650,-6.05);
+\node at (8.650,.88) {$10^{2}$};
+\draw[guide] (10.800,.43) -- (10.800,-6.05);
+\node at (10.800,.88) {$10^{3}$};
+\node[anchor=west,font=\small\bfseries] at (0,-0.000) {512};
+\node[anchor=west] at (1.25,-0.000) {Dilithium2$^{*}$};
+\draw[black!50,line width=.75pt] (5.559,-0.000) -- (4.496,-0.000);
+\fill[accent] (5.559,-0.000) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (4.496,-0.000) circle (2.65pt);
+\node[anchor=east] at (12.93,-0.000) {3.65};
+\node[anchor=east] at (15.15,-0.000) {1.17};
+\node[anchor=west] at (1.25,-0.710) {Falcon-512};
+\draw[black!50,line width=.75pt] (8.036,-0.710) -- (6.773,-0.710);
+\fill[accent] (8.036,-0.710) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (6.773,-0.710) circle (2.65pt);
+\node[anchor=east] at (12.93,-0.710) {51.80};
+\node[anchor=east] at (15.15,-0.710) {13.39};
+\node[anchor=west] at (1.25,-1.420) {SPHINCS+ 128f};
+\draw[black!50,line width=.75pt] (10.191,-1.420) -- (8.972,-1.420);
+\fill[accent] (10.191,-1.420) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (8.972,-1.420) circle (2.65pt);
+\node[anchor=east] at (12.93,-1.420) {520.83};
+\node[anchor=east] at (15.15,-1.420) {141.18};
+\draw[guide] (0,-1.940) -- (15.35,-1.940);
+\node[anchor=west,font=\small\bfseries] at (0,-2.450) {768};
+\node[anchor=west] at (1.25,-2.450) {Dilithium3};
+\draw[black!50,line width=.75pt] (5.630,-2.450) -- (4.558,-2.450);
+\fill[accent] (5.630,-2.450) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (4.558,-2.450) circle (2.65pt);
+\node[anchor=east] at (12.93,-2.450) {3.94};
+\node[anchor=east] at (15.15,-2.450) {1.25};
+\node[anchor=west] at (1.25,-3.160) {SPHINCS+ 192f};
+\draw[black!50,line width=.75pt] (10.324,-3.160) -- (9.095,-3.160);
+\fill[accent] (10.324,-3.160) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (9.095,-3.160) circle (2.65pt);
+\node[anchor=east] at (12.93,-3.160) {600.44};
+\node[anchor=east] at (15.15,-3.160) {161.07};
+\draw[guide] (0,-3.680) -- (15.35,-3.680);
+\node[anchor=west,font=\small\bfseries] at (0,-4.190) {1024};
+\node[anchor=west] at (1.25,-4.190) {Dilithium5};
+\draw[black!50,line width=.75pt] (5.510,-4.190) -- (4.494,-4.190);
+\fill[accent] (5.510,-4.190) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (4.494,-4.190) circle (2.65pt);
+\node[anchor=east] at (12.93,-4.190) {3.46};
+\node[anchor=east] at (15.15,-4.190) {1.17};
+\node[anchor=west] at (1.25,-4.900) {Falcon-1024};
+\draw[black!50,line width=.75pt] (8.085,-4.900) -- (6.819,-4.900);
+\fill[accent] (8.085,-4.900) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (6.819,-4.900) circle (2.65pt);
+\node[anchor=east] at (12.93,-4.900) {54.63};
+\node[anchor=east] at (15.15,-4.900) {14.07};
+\node[anchor=west] at (1.25,-5.610) {SPHINCS+ 256f};
+\draw[black!50,line width=.75pt] (10.648,-5.610) -- (9.397,-5.610);
+\fill[accent] (10.648,-5.610) circle (2.9pt);
+\draw[black,line width=.85pt,fill=white] (9.397,-5.610) circle (2.65pt);
+\node[anchor=east] at (12.93,-5.610) {849.82};
+\node[anchor=east] at (15.15,-5.610) {222.50};
+\end{tikzpicture}
+\figtitle{ratio}{独立认证时间比（签名方案 / 双因子方案，横轴为对数刻度）}
+\end{center}
+图中左列 512、768、1024 表示作为基准的 ML-KEM 参数。星号一行只用于跨类别观察。其余七组对照中，签名方案的三方总耗时为对应双因子方案的 1.17 至 222.50 倍。
+
+\sub{类别 5 的计算开销}
+双因子方案的认证器平均用时为 100.00 微秒，Dilithium5 为 346.47 微秒。服务器端分别为 152.63 和 110.53 微秒。双因子服务器还需处理两份特征密文并进行比对。三方合计，Dilithium5 用时为双因子方案的 1.17 倍。
+
+\sub{认证因子与验证条件}
+双因子方案要求设备凭据验证和生物特征比对均通过。签名对照只验证设备凭据。图中双因子用时包含特征处理。增加第二因子所需的时间见表~\ref{tab:paired}。
+
+
+\clearpage\section{通信开销}
+\sub{注册与认证的消息组成}
+客户端与认证器交换绑定请求和应答，随后发送带有认证标签的命令。表~\ref{tab:t8} 按照实际发送方向统计协议字段，命令末尾的 32 字节认证标签单列。分角色接口随挑战附带的站点公钥单独计入接口传输量。
+\par\begingroup\small\centering
+\tabletitle{t8}{ML-KEM-1024 下各消息的逻辑长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}lXrr@{}}\toprule 方向 & 消息 & 注册 & 认证\\\midrule
+S 到 C & 挑战 & 130 & 1698 \\
+C 到 T & 绑定请求 & 1312 & 1312 \\
+T 到 C & 绑定应答 & 1152 & 1152 \\
+C 到 T & 命令消息 & 3300 & 4868 \\
+C 到 T & 命令认证标签 & 32 & 32 \\
+T 到 C & 认证器响应消息 & 3306 & 1770 \\
+C 到 S & 提交的响应 & 3443 & 1907 \\
+合计 & 组合协议逻辑通信量 & 12675 & 12739 \\
+\bottomrule\end{tabularx}\par\endgroup
+首次配置的五条协议消息合计 $1216+1088+32+80+32=2448$ 字节，每台设备首次配置时单独计量。
+\begin{center}
+{\small \keymark{marksA}{S $\to$ C}\qquad\keymark{marksB}{C $\to$ T}\qquad\keymark{marksC}{T $\to$ C}\qquad\keymark{marksD}{C $\to$ S}\par}\vspace{2pt}
+\begin{tikzpicture}[font=\small]
+\node at (11.55,.65) {合计};
+\node[left,font=\footnotesize] at (-.27,.65) {通信量（字节）};
+\draw[guide] (0.0000,.35) -- (0.0000,-5.2);
+\node[font=\footnotesize] at (0.0000,.65) {0};
+\draw[guide] (1.4643,.35) -- (1.4643,-5.2);
+\node[font=\footnotesize] at (1.4643,.65) {2000};
+\draw[guide] (2.9286,.35) -- (2.9286,-5.2);
+\node[font=\footnotesize] at (2.9286,.65) {4000};
+\draw[guide] (4.3929,.35) -- (4.3929,-5.2);
+\node[font=\footnotesize] at (4.3929,.65) {6000};
+\draw[guide] (5.8571,.35) -- (5.8571,-5.2);
+\node[font=\footnotesize] at (5.8571,.65) {8000};
+\draw[guide] (7.3214,.35) -- (7.3214,-5.2);
+\node[font=\footnotesize] at (7.3214,.65) {10000};
+\draw[guide] (8.7857,.35) -- (8.7857,-5.2);
+\node[font=\footnotesize] at (8.7857,.65) {12000};
+\draw[guide] (10.2500,.35) -- (10.2500,-5.2);
+\node[font=\footnotesize] at (10.2500,.65) {14000};
+\node[left] at (-1.18,-0.505) {512};
+\node[left] at (-.08,-0.1200) {注册};
+\path[fill=white,postaction={marksA}] (0.00000,-0.4200) rectangle (0.09518,0.1800);
+\path[fill=white,postaction={marksB}] (0.09518,-0.4200) rectangle (2.37068,0.1800);
+\path[fill=white,postaction={marksC}] (2.37068,-0.4200) rectangle (4.48657,0.1800);
+\path[fill=white,postaction={marksD}] (4.48657,-0.4200) rectangle (5.85934,0.1800);
+\node at (11.55,-0.1200) {8003};
+\node[left] at (-.08,-0.8900) {认证};
+\path[fill=white,postaction={marksA}] (0.00000,-1.1900) rectangle (0.65746,-0.5900);
+\path[fill=white,postaction={marksB}] (0.65746,-1.1900) rectangle (3.49525,-0.5900);
+\path[fill=white,postaction={marksC}] (3.49525,-1.1900) rectangle (5.04886,-0.5900);
+\path[fill=white,postaction={marksD}] (5.04886,-1.1900) rectangle (5.85934,-0.5900);
+\node at (11.55,-0.8900) {8003};
+\node[left] at (-1.18,-2.505) {768};
+\node[left] at (-.08,-2.1200) {注册};
+\path[fill=white,postaction={marksA}] (0.00000,-2.4200) rectangle (0.09518,-1.8200);
+\path[fill=white,postaction={marksB}] (0.09518,-2.4200) rectangle (2.93296,-1.8200);
+\path[fill=white,postaction={marksC}] (2.93296,-2.4200) rectangle (5.56429,-1.8200);
+\path[fill=white,postaction={marksD}] (5.56429,-2.4200) rectangle (7.45248,-1.8200);
+\node at (11.55,-2.1200) {10179};
+\node[left] at (-.08,-2.8900) {认证};
+\path[fill=white,postaction={marksA}] (0.00000,-3.1900) rectangle (0.89175,-2.5900);
+\path[fill=white,postaction={marksB}] (0.89175,-3.1900) rectangle (4.52611,-2.5900);
+\path[fill=white,postaction={marksC}] (4.52611,-3.1900) rectangle (6.31400,-2.5900);
+\path[fill=white,postaction={marksD}] (6.31400,-3.1900) rectangle (7.35877,-2.5900);
+\node at (11.55,-2.8900) {10051};
+\node[left] at (-1.18,-4.505) {1024};
+\node[left] at (-.08,-4.1200) {注册};
+\path[fill=white,postaction={marksA}] (0.00000,-4.4200) rectangle (0.09518,-3.8200);
+\path[fill=white,postaction={marksB}] (0.09518,-4.4200) rectangle (3.49525,-3.8200);
+\path[fill=white,postaction={marksC}] (3.49525,-4.4200) rectangle (6.75914,-3.8200);
+\path[fill=white,postaction={marksD}] (6.75914,-4.4200) rectangle (9.27991,-3.8200);
+\node at (11.55,-4.1200) {12675};
+\node[left] at (-.08,-4.8900) {认证};
+\path[fill=white,postaction={marksA}] (0.00000,-5.1900) rectangle (1.24318,-4.5900);
+\path[fill=white,postaction={marksB}] (1.24318,-5.1900) rectangle (5.79125,-4.5900);
+\path[fill=white,postaction={marksC}] (5.79125,-5.1900) rectangle (7.93057,-4.5900);
+\path[fill=white,postaction={marksD}] (7.93057,-5.1900) rectangle (9.32677,-4.5900);
+\node at (11.55,-4.8900) {12739};
+\end{tikzpicture}
+\figtitle{traffic}{各方向的逻辑通信量。S 为服务器，C 为客户端，T 为认证器}
 \end{center}
 
-图中按 1 至 99 百分位展示分布。P99 高于中位数 32.333 微秒。图中最高点对应 P99，全部观测中的最大值为 796.000 微秒。
-\sub{表 3\quad 独立补测的认证均值（微秒）}
+\newtopic{协议字段、分角色接口与三进程传输量}
+WebAuthn 统计挑战、命令主体、认证器应答和提交给服务器的响应。CTAP 统计绑定请求、绑定应答和命令认证标签，每次共 $1312+1152+32=2496$ 字节。二者相加得到组合协议的逻辑通信量 $CC(T+C+S)$。
+\par\begingroup\small\centering
+\tabletitle{t9}{同一次操作在各统计范围内的通信量（字节）}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.98\linewidth}{@{}lXrrrrr@{}}\toprule 参数组 & 操作 & WebAuthn & CTAP & 组合协议 & 分角色接口 & 三进程示例\\\midrule
+512 & 注册 & 5507 & 2496 & 8003 & 8803 & 8860 \\
+512 & 认证 & 5507 & 2496 & 8003 & 8803 & 8860 \\
+768 & 注册 & 7683 & 2496 & 10179 & 11363 & 11420 \\
+768 & 认证 & 7555 & 2496 & 10051 & 11235 & 11292 \\
+1024 & 注册 & 10179 & 2496 & 12675 & 14243 & 14300 \\
+1024 & 认证 & 10243 & 2496 & 12739 & 14307 & 14364 \\
+\bottomrule\end{tabularx}\par\endgroup
+\sub{默认参数下的认证通信量}
+公钥长为 $P$、封装密文长为 $Q$ 字节。WebAuthn 的挑战、命令主体、认证器应答和提交响应长度依次为 $130+Q$、$164+2P+Q$、$202+Q$ 和 $339+Q$ 字节，合计 $835+2P+4Q$ 字节。取 $P=Q=1568$，得到 10243 字节，加上 CTAP 的 2496 字节，共 12739 字节。
 
-{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
-参数 & 单因子 & 双因子 & 双因子增量 & 均值比 \\ \midrule
-Kyber512 & 181.218 & 299.538 & 118.320 & 1.653 \\
-Kyber768 & 202.973 & 390.424 & 187.450 & 1.924 \\
-Kyber1024 & 242.983 & 526.890 & 283.907 & 2.168 \\
-\bottomrule\end{tabularx}}\par
+\textbf{分角色接口}\quad \code{server_start()} 将 1568 字节的站点公钥附在挑战之后，供客户端加密特征使用。分角色接口在注册与认证中分别传递 14243 和 14307 字节。
 
-补测在编译时为三个参数组分别选择算法和密钥、密文长度，各配置重新采集每模式 1000 轮。表 3 的 Kyber1024 来自另一批运行，与表 1 分开统计。各参数顺序测试，差异也会受到系统负载影响。
+\textbf{三进程示例}\quad \code{roles_ipc.c} 每条消息加 1 字节类型和 2 字节长度，共 10 条。控制消息 \code{START} 和 \code{OPEN} 各含 13 字节，\code{READY} 为空，\code{RESULT} 占 1 字节。每次成功操作增加 $10\times3+2\times13+1=57$ 字节。因此注册共传递 14300 字节，认证共传递 14364 字节。
 
-主实验按相同轮次配对，双因子减单因子的认证均值差为 290.461 微秒，近似 95\% 置信区间为 289.331 至 291.591 微秒。差值包括特征密文处理、额外字段复制和距离比较，无法单独归因于距离函数。
+\textbf{进程内模拟}\quad \code{transact()} 的传输回调只经过挑战、绑定请求、绑定应答和提交的响应。默认参数下认证回调记录 6069 字节，其余字段在进程内传递。
 
-\page{通信量与长期存储}
-记公钥、私钥和密文长度分别为 $P,K,Q$，单位为字节。下表按一次成功操作所需逻辑字段计数，保留命令中的固定槽位，忽略未使用的结构体容量、对齐及传输层头部。假定令牌启动公钥已缓存。一次性设置另需 $65+65+64+32=226$ 字节。
-\sub{表 4\quad 默认参数下的逐方向消息量（字节）}
+\clearpage\section{存储开销}
+\sub{每份凭据的长期字段}
+公钥、私钥和封装密文长度分别记作 $P$、$K$ 和 $Q$。认证器保存私钥、三个标识或摘要、计数器及 64 字节盲化因子，共 $K+168$ 字节。服务器保存公钥、两个标识、计数器和参考密文，共 $P+72+(Q+136)$ 字节。
+\par\begingroup\small\centering
+\tabletitle{t10}{密钥、封装密文及单份凭据的字段长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & $P$ & $K$ & $Q$ & 认证器凭据 & 服务器凭据\\\midrule
+512 & 800 & 1632 & 768 & 1800 & 1776 \\
+768 & 1184 & 2400 & 1088 & 2568 & 2480 \\
+1024 & 1568 & 3168 & 1568 & 3336 & 3344 \\
+\bottomrule\end{tabularx}\par\endgroup
+\sub{设备、站点和账户的加密快照}
+快照按 \code{src/state.c} 的格式序列化，含 24 字节随机数和 16 字节认证标签。应用另存可信版本号。参考特征密文占 $Q+136$ 字节，包括封装密文、24 字节随机数、96 字节加密载荷与 16 字节标签。
+\par\begingroup\small\centering
+\tabletitle{t11}{保存接口所需的快照缓冲区长度（字节）}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 首份设备快照 & 每增一项 & 共享站点 & 每个共享账户 & 独立账户\\\midrule
+512 & 1907 & 1802 & 2507 & 1848 & 4284 \\
+768 & 2675 & 2570 & 3659 & 2552 & 6140 \\
+1024 & 3443 & 3338 & 4811 & 3416 & 8156 \\
+\bottomrule\end{tabularx}\par\endgroup
+\sub{多凭据与多账户的容量估算}
+默认参数下，设备有 $m\geq 1$ 个凭据位置，快照占 $3443+(m-1)\times3338$ 字节。删除中间凭据后，保留的空位仍占用空间。调用 \code{device_records_size(d)} 可查询当前设备需要的缓冲区长度。
 
-{\small\begin{tabularx}{\linewidth}{lXrr}\toprule
-方向 & 主要内容 & 注册 & 认证 \\ \midrule
-S $\to$ C & 挑战与操作标志 & 130 & 1698 \\
-C $\to$ T & 绑定请求、命令与授权标签 & 3396 & 4964 \\
-T $\to$ C & 绑定响应及凭据应答 & 3338 & 1802 \\
-C $\to$ S & 客户端数据及设备证明 & 3443 & 1907 \\
-合计 &  & 10307 & 10371 \\
-\bottomrule\end{tabularx}}\par
+同一站点的 $n$ 个账户合计占 $4811+n\times3416$ 字节。以 100 个账户为例，共享站点需 346411 字节，逐个保存独立账户需 815600 字节。应用可通过 \code{site_blob_size()}、\code{account_blob_size()} 和 \code{server_blob_size()} 查询站点、共享账户和独立账户的快照长度。存储密钥、可信版本号和应用索引另行管理。
 
-绑定请求为 64 字节，响应为 32 字节。认证挑战与令牌命令各携带一份 $Q$ 字节密文。注册返回公钥，认证返回 32 字节证明。双因子命令还包含随机数和两个公钥槽位。服务器收到的特征密文长度为 $Q+136$，包括封装密文、24 字节随机数、96 字节载荷及 16 字节标签。
-\sub{参数变化与每账户存储量（字节）}
+\newcommand{\matchanalysis}{五组共拒绝 82 个同人样本。其中 FaceScrub 有 51 个，占全部误拒绝的 62.2\%，该组同人接受率为 90.359\%。异人配对中，FaceScrub 有 1 对的汉明距离为 69 位，通过了特征比对。}
+\clearpage\section{双因子特征匹配实验}
+\sub{同一身份与不同身份的特征配对}
+每个身份取文件中的前五个样本。前四个 512 维向量逐维求均值，作为注册参考，第五个用于验证。两者分别与 CASIA 均值逐维比较，大于均值记为 1，其余记为 0。不足五个样本的身份不参与配对。
 
-{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
-参数 & 注册通信 & 认证通信 & 令牌存储 & 服务器存储 \\ \midrule
-512 & 5635 & 5635 & 1800 & 1776 \\
-768 & 7811 & 7683 & 2568 & 2480 \\
-1024 & 10307 & 10371 & 3336 & 3344 \\
-\bottomrule\end{tabularx}}\par
+每组 $n$ 个身份产生 $n$ 对同一身份样本和 $n(n-1)$ 对不同身份样本，按注册与验证方向配对。汉明距离不超过阈值时接受。TAR 和 FAR 分别为同一身份和不同身份样本的接受比例。\par
+\par\begingroup\small\centering
+\tabletitle{sets}{阈值为 150 位时的匹配结果}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 数据集 & 读取 & 入选 & 通过数 & TAR（\%） & 不同身份对 & 误接受数\\\midrule
+LFW & 423 & 422 & 413 & 97.867 & 177662 & 0 \\
+CFP & 500 & 500 & 480 & 96.000 & 249500 & 0 \\
+CMU PIE & 62 & 62 & 60 & 96.774 & 3782 & 0 \\
+Color FERET & 129 & 129 & 129 & 100.000 & 16512 & 0 \\
+FaceScrub & 529 & 529 & 478 & 90.359 & 279312 & 1 \\
+\midrule
+合计 & 1643 & 1642 & 1560 & 95.006 & 726768 & 1 \\
+\bottomrule\end{tabularx}\par\endgroup
+五组合计，同一身份匹配成功 1560/1642，误接受 1/726768。汇总比例按配对数加权。
+\sub{不同数据集的匹配结果}
+\matchanalysis
 
-令牌保存私钥、三个 32 字节标识或摘要以及 8 字节计数器。服务器保存公钥、两个 32 字节标识和 8 字节计数器。双因子另在令牌保存 64 字节掩码，服务器保存加密模板。不计站点全局配置、状态标志、启动密钥、PIN 记录及会话临时内存。以上为字段预算，实际编码长度需由传输实现确认。
+不同身份对按数据集分别构造，合计不包含跨数据集配对。样本量较大的组在汇总结果中占有更多配对。每个身份可参与多次比对，配对结果之间存在相关性。
 
-\page{双因子特征匹配实验}
-\sub{样本与配对规则}
-使用原项目提供的五组 512 维特征。每个身份至少需要五个样本。前四个向量逐维取均值作为注册特征，第五个向量用于验证。两者分别与 CASIA 均值逐维比较，大于均值记为 1，其余记为 0。固定文件顺序，未随机重采样。
+两份特征分别与同一盲化因子异或后，汉明距离保持不变。为计算不同阈值下的通过数，离线实验直接统计量化特征间的距离，完整认证流程另见表~\ref{tab:features}。
 
-每个数据集内，$n$ 个身份产生 $n$ 个同人对和 $n(n-1)$ 个有方向的异人对。只在同一数据集内配对。记两串的汉明距离为 $D$，接受条件为 $D\leq t$。TAR 与 FAR 分别为同人对和异人对中的接受比例。
-\sub{表 5\quad 阈值 150 下的匹配结果}
-
-{\small\begin{tabularx}{\linewidth}{Xrrrrrr}\toprule
-数据集 & 读取 & 入选 & 同人通过 & TAR (\%) & 异人对 & 误接受 \\ \midrule
-lfw & 423 & 422 & 413 & 97.867 & 177662 & 0 \\
-cfp & 500 & 500 & 480 & 96.000 & 249500 & 0 \\
-cmupie & 62 & 62 & 60 & 96.774 & 3782 & 0 \\
-colorferetfafb & 129 & 129 & 129 & 100.000 & 16512 & 0 \\
-facescrub & 529 & 529 & 478 & 90.359 & 279312 & 1 \\
-\bottomrule\end{tabularx}}\par
-
-按入选身份配对后，同人通过 1560/1642，异人误接受 1/726768。该汇总按配对数加权，较大的数据集对 FAR 影响更大。
-
-\sub{实验解释}
-CFP 与 FaceScrub 在相同阈值下的同人通过比例不同。样本构成、图像质量和特征分布均可能影响结果，实验未分别控制这些因素。有限样本中没有误接受的组仍然存在统计不确定性。
-
-这里直接比较量化后的特征。两串使用相同掩码异或后，汉明距离保持不变。该实验评估距离判定环节，未对每一对样本运行完整 C 协议，也未测量图像采集及特征提取。
-
-\page{阈值选择与误差权衡}
-\sub{图 2\quad 低误接受率区间的 ROC 曲线}
+\newtopic{匹配阈值对通过率和误接受率的影响}
 \begin{center}
 \begin{tikzpicture}
-\begin{axis}[width=.94\linewidth,height=6.6cm,grid=major,grid style={gray!18},tick label style={font=\small},ymin=80,ymax=101,xmode=log,xlabel={FAR (\%)},ylabel={TAR (\%)},xmax=1]
-\addplot[accent,very thick,no marks] coordinates {(0.000137595,9.56151) (0.000137595,9.98782) (0.000137595,10.5968) (0.000137595,11.754) (0.000137595,12.1803) (0.000137595,13.2765) (0.000137595,14.2509) (0.000137595,15.4689) (0.000137595,16.3825) (0.000137595,16.8697) (0.000137595,18.1486) (0.000137595,18.9403) (0.000137595,19.8538) (0.000137595,20.8283) (0.000137595,22.4117) (0.000137595,23.5079) (0.000137595,25.1523) (0.000137595,27.0402) (0.000137595,28.1973) (0.000137595,30.0244) (0.000137595,32.095) (0.000137595,33.2521) (0.000137595,35.0792) (0.000137595,36.419) (0.000137595,38.0633) (0.000137595,40.5603) (0.000137595,42.3873) (0.000137595,44.2753) (0.000137595,45.8587) (0.000137595,47.1985) (0.000137595,49.2083) (0.000137595,50.8526) (0.000137595,52.3752) (0.000137595,53.7759) (0.000137595,55.9074) (0.000137595,57.6736) (0.000137595,59.6224) (0.000137595,61.2058) (0.000137595,62.5457) (0.000137595,64.19) (0.000137595,65.9562) (0.000137595,67.4787) (0.000137595,68.9403) (0.000137595,70.0365) (0.000137595,71.4982) (0.000137595,73.3252) (0.000137595,74.5432) (0.000137595,75.8831) (0.000137595,77.162) (0.000137595,78.6845) (0.000137595,79.9635) (0.000137595,80.8161) (0.000137595,82.095) (0.000137595,82.8258) (0.000137595,83.8002) (0.000137595,84.7138) (0.000137595,85.0183) (0.000137595,85.6273) (0.000137595,86.2972) (0.000137595,87.0889) (0.000137595,87.8197) (0.000137595,88.1851) (0.000137595,88.9769) (0.000137595,89.3423) (0.000137595,89.8904) (0.000137595,90.134) (0.000137595,90.4994) (0.000137595,90.9866) (0.000137595,91.352) (0.000137595,91.6565) (0.000137595,91.9001) (0.000137595,92.2655) (0.000137595,92.57) (0.000137595,93.3009) (0.000137595,93.3618) (0.000137595,93.5445) (0.000137595,93.7881) (0.000137595,94.5189) (0.000137595,94.7625) (0.000137595,94.8843) (0.000137595,94.8843) (0.000137595,95.0061) (0.000137595,95.1279) (0.000137595,95.3715) (0.000137595,95.6151) (0.000137595,95.676) (0.000137595,95.8587) (0.000137595,96.0414) (0.000137595,96.2241) (0.000137595,96.3459) (0.000137595,96.5286) (0.000137595,96.7722) (0.000137595,96.8331) (0.000412786,97.0158) (0.000412786,97.2594) (0.000412786,97.6248) (0.000412786,97.6857) (0.000412786,97.8076) (0.000412786,97.8685) (0.000412786,97.9903) (0.000550382,98.1121) (0.000687977,98.1121) (0.000687977,98.1121) (0.000687977,98.1121) (0.000963168,98.1121) (0.000963168,98.1121) (0.00110076,98.173) (0.00123836,98.2339) (0.00123836,98.2948) (0.00123836,98.3557) (0.00123836,98.4166) (0.00151355,98.4166) (0.00151355,98.4166) (0.00165115,98.4775) (0.00165115,98.5384) (0.00165115,98.5384) (0.00178874,98.5993) (0.00206393,98.5993) (0.00233912,98.6602) (0.00343989,98.6602) (0.00371508,98.7211) (0.00454065,98.782) (0.00536622,98.782) (0.00591661,98.782) (0.00715497,98.782) (0.00825573,98.782) (0.0103197,98.782) (0.0130716,98.782) (0.0159611,98.8429) (0.0188506,98.8429) (0.0233912,98.8429) (0.0273815,98.8429) (0.0352244,98.8429) (0.0436178,98.8429) (0.0542126,98.8429) (0.0672842,98.9038) (0.0815941,98.9038) (0.100445,98.9038) (0.11957,98.9038) (0.1442,98.9038) (0.171719,98.9038) (0.203917,98.9038) (0.244645,98.9038) (0.293766,98.9038) (0.352795,98.9038) (0.423657,98.9038) (0.502636,98.9038) (0.608722,98.9038) (0.721964,98.9038) (0.851991,98.9038)};
+\begin{axis}[width=.98\linewidth,height=7cm,axis lines*=left,grid=major,grid style={gray!20},
+tick label style={font=\small},label style={font=\small},ymin=80,ymax=101,xmode=log,
+xlabel={误接受率 FAR（\%）},ylabel={真实接受率 TAR（\%）},
+xmin=0.0001,xmax=1,xtick={0.0001,0.001,0.01,0.1,1},
+xticklabels={0.0001,0.001,0.01,0.1,1}]
+\addplot[black,thick,no marks] coordinates {(0.000137595,9.56151) (0.000137595,9.98782) (0.000137595,10.5968) (0.000137595,11.754) (0.000137595,12.1803) (0.000137595,13.2765) (0.000137595,14.2509) (0.000137595,15.4689) (0.000137595,16.3825) (0.000137595,16.8697) (0.000137595,18.1486) (0.000137595,18.9403) (0.000137595,19.8538) (0.000137595,20.8283) (0.000137595,22.4117) (0.000137595,23.5079) (0.000137595,25.1523) (0.000137595,27.0402) (0.000137595,28.1973) (0.000137595,30.0244) (0.000137595,32.095) (0.000137595,33.2521) (0.000137595,35.0792) (0.000137595,36.419) (0.000137595,38.0633) (0.000137595,40.5603) (0.000137595,42.3873) (0.000137595,44.2753) (0.000137595,45.8587) (0.000137595,47.1985) (0.000137595,49.2083) (0.000137595,50.8526) (0.000137595,52.3752) (0.000137595,53.7759) (0.000137595,55.9074) (0.000137595,57.6736) (0.000137595,59.6224) (0.000137595,61.2058) (0.000137595,62.5457) (0.000137595,64.19) (0.000137595,65.9562) (0.000137595,67.4787) (0.000137595,68.9403) (0.000137595,70.0365) (0.000137595,71.4982) (0.000137595,73.3252) (0.000137595,74.5432) (0.000137595,75.8831) (0.000137595,77.162) (0.000137595,78.6845) (0.000137595,79.9635) (0.000137595,80.8161) (0.000137595,82.095) (0.000137595,82.8258) (0.000137595,83.8002) (0.000137595,84.7138) (0.000137595,85.0183) (0.000137595,85.6273) (0.000137595,86.2972) (0.000137595,87.0889) (0.000137595,87.8197) (0.000137595,88.1851) (0.000137595,88.9769) (0.000137595,89.3423) (0.000137595,89.8904) (0.000137595,90.134) (0.000137595,90.4994) (0.000137595,90.9866) (0.000137595,91.352) (0.000137595,91.6565) (0.000137595,91.9001) (0.000137595,92.2655) (0.000137595,92.57) (0.000137595,93.3009) (0.000137595,93.3618) (0.000137595,93.5445) (0.000137595,93.7881) (0.000137595,94.5189) (0.000137595,94.7625) (0.000137595,94.8843) (0.000137595,94.8843) (0.000137595,95.0061) (0.000137595,95.1279) (0.000137595,95.3715) (0.000137595,95.6151) (0.000137595,95.676) (0.000137595,95.8587) (0.000137595,96.0414) (0.000137595,96.2241) (0.000137595,96.3459) (0.000137595,96.5286) (0.000137595,96.7722) (0.000137595,96.8331) (0.000412786,97.0158) (0.000412786,97.2594) (0.000412786,97.6248) (0.000412786,97.6857) (0.000412786,97.8076) (0.000412786,97.8685) (0.000412786,97.9903) (0.000550382,98.1121) (0.000687977,98.1121) (0.000687977,98.1121) (0.000687977,98.1121) (0.000963168,98.1121) (0.000963168,98.1121) (0.00110076,98.173) (0.00123836,98.2339) (0.00123836,98.2948) (0.00123836,98.3557) (0.00123836,98.4166) (0.00151355,98.4166) (0.00151355,98.4166) (0.00165115,98.4775) (0.00165115,98.5384) (0.00165115,98.5384) (0.00178874,98.5993) (0.00206393,98.5993) (0.00233912,98.6602) (0.00343989,98.6602) (0.00371508,98.7211) (0.00454065,98.782) (0.00536622,98.782) (0.00591661,98.782) (0.00715497,98.782) (0.00825573,98.782) (0.0103197,98.782) (0.0130716,98.782) (0.0159611,98.8429) (0.0188506,98.8429) (0.0233912,98.8429) (0.0273815,98.8429) (0.0352244,98.8429) (0.0436178,98.8429) (0.0542126,98.8429) (0.0672842,98.9038) (0.0815941,98.9038) (0.100445,98.9038) (0.11957,98.9038) (0.1442,98.9038) (0.171719,98.9038) (0.203917,98.9038) (0.244645,98.9038) (0.293766,98.9038) (0.352795,98.9038) (0.423657,98.9038) (0.502636,98.9038) (0.608722,98.9038) (0.721964,98.9038) (0.851991,98.9038)};
+\addplot[black,only marks,mark=*,mark size=2pt] coordinates {(0.0001375955,95.006090)};
+\node[anchor=north west,font=\small] at (axis cs:0.00015,94.7) {阈值 150 位};
 \end{axis}
 \end{tikzpicture}
+\figtitle{roc}{五组特征在低误接受率区间的 ROC 曲线}
 \end{center}
-
-横轴为对数刻度，纵轴展示 TAR 从 80\% 起的区间，省略 FAR 为零的点。曲线按整数阈值从小到大扫描。同一身份参与多个配对，配对间存在相关性。
-\sub{表 6\quad 不同阈值下的汇总结果}
-
-{\small\begin{tabularx}{\linewidth}{Xrrrr}\toprule
-阈值（位） & 同人拒绝 & 异人误接受 & TAR (\%) & FAR (\%) \\ \midrule
+按整数阈值从小到大累加距离直方图。横轴采用对数刻度，只绘制 FAR 大于零的点。阈值从 145 调至 150 后，误拒绝从 102 次变为 82 次，误接受仍为 1 次。
+\par\begingroup\small\centering
+\tabletitle{threshold}{不同阈值下的汇总匹配结果}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 阈值（位） & 误拒绝 & 误接受 & TAR（\%） & FAR（\%）\\\midrule
 120 & 315 & 1 & 80.816 & 0.000138 \\
 135 & 156 & 1 & 90.499 & 0.000138 \\
 145 & 102 & 1 & 93.788 & 0.000138 \\
@@ -167,32 +551,96 @@ CFP 与 FaceScrub 在相同阈值下的同人通过比例不同。样本构成�
 155 & 68 & 1 & 95.859 & 0.000138 \\
 165 & 38 & 3 & 97.686 & 0.000413 \\
 180 & 26 & 11 & 98.417 & 0.001514 \\
-\bottomrule\end{tabularx}}\par
+\bottomrule\end{tabularx}\par\endgroup
 
-提高阈值会保留更多同人样本，同时也放宽了异人样本的接受条件。150 是原型的预设值。部署时应先确定可接受的误接受率，在独立开发集上选取阈值，冻结后再于目标人群的留出集上复核。此处的 FAR 只描述特征匹配，不能用作整个双因子协议的误接受概率。
+\sub{特征误接受率的统计范围}
+阈值为 150 位时，按各组内异人有序配对总数计算特征误接受率。该值反映已提取特征的离线比对结果。服务器还需验证本次挑战对应的设备凭据，完整认证的同人样本结果见下一节。
 
-\page{复现方法与结论}
-\sub{复现步骤}
-在交付目录执行下列命令。依赖库和数据路径见交付说明。复测文件和生成的 TeX 均写入源码下的 build 目录。
+本次使用预先提取的特征，计时从协议处理开始。图像采集、特征提取和活体检测耗时另计。
+\newtopic{分角色接口与进程内模拟的一致性}
+\code{tests/test_features.c} 对每个入选身份分别执行两次完整的注册与认证。一次通过分角色接口，另一次通过进程内模拟。服务器对第五份样本的判定与离线直接比对逐人核对。
+\par\begingroup\small\centering
+\tabletitle{features}{阈值 150 位时各流程的同人接受数和判定不一致人数}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule
+数据集 & 入选 & 离线比对 & 进程内模拟 & 分角色接口 & 不一致\\\midrule
+LFW & 422 & 413 & 413 & 413 & 0 \\
+CFP & 500 & 480 & 480 & 480 & 0 \\
+CMU PIE & 62 & 60 & 60 & 60 & 0 \\
+Color FERET & 129 & 129 & 129 & 129 & 0 \\
+FaceScrub & 529 & 478 & 478 & 478 & 0 \\
+\midrule 合计 & 1642 & 1560 & 1560 & 1560 & 0 \\
+\bottomrule\end{tabularx}\par\endgroup
+\sub{验证过程}
+\textbf{分角色调用}\quad 每个身份单独发行设备、配置 PIN，并注册由前四个样本得到的参考特征。客户端调用 \code{client_respond()}，通过回调与认证器交换消息，服务器在 \code{server_finish()} 中给出判定。此项在一个进程中分别调用各角色接口。
+
+\textbf{本地模拟}\quad 对相同输入另建一套状态，用 \code{transact()} 完成注册和认证。测试程序检查响应是否送达服务器，将传输错误与服务器拒绝分别处理。
+
+\textbf{拒绝后的复核}\quad 第五份样本被拒绝时，用注册参考再做一次认证并检查是否通过。复核结果单独检查，每个身份只将第五份样本的首次判定计入表~\ref{tab:features}。
+
+\sub{判定结果}
+两条调用路径各接受 1560 个、拒绝 82 个同人样本，逐人结果均与直接比对一致。异人配对只做离线距离统计。三进程时延使用合成特征，见表~\ref{tab:ipc}。
+\clearpage\section{测试与复现}
+\sub{归档重建}
+在“源码”目录运行以下命令，核对归档文件并从原始记录重建报告。重建无需重新计时或提供特征原文。
 \begin{sig}
-cd 源码
-make reproduce
+(cd results && shasum -a 256 -c SHA256SUMS)
+make dual-archive
+make dual-pdf
 \end{sig}
-make reproduce 用 C 程序执行功能验证、三组参数计时、特征匹配与报告统计。在源码目录运行 make archive 可从 results 中的归档数据重建两份报告。make pdf 使用 XeLaTeX 排版当前生成的 TeX。
+输出为 \code{build/dual-performance.tex} 和同名 PDF。两份报告可用 \code{make archive} 和 \code{make pdf} 一并重建。
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-文件 & 复核方法 \\ \midrule
-raw.csv & 按 dual 分组，以 trial 配对。分别求 reg 和 auth 下 begin、bind、response、verify 四列之和。 \\
-kyber*.csv & 分别读取三组补测。每组内计算两种模式均值，再计算差值和比值。 \\
-distances.csv & 按数据集和距离统计同人及异人对数。按距离升序累加得到双因子阈值曲线。 \\
-\bottomrule\end{tabularx}}\par
+\sub{核对源码版本}
+\par\begingroup\small\centering
+\tabletitle{sources}{测量所用源码摘要及核对命令}
+\begin{tabularx}{.99\linewidth}{@{}lXl@{}}\toprule
+记录 & SHA-256 前 16 位 & 命令\\\midrule
+归档主实验 & \code{1362bff655dd1f5a} & \code{sh tools/check-meta.sh --archive-source}\\
+三进程注册与认证 & \code{d021dd00ae9bd1df} & \code{sh tools/check-meta.sh --roles-source}\\
+\bottomrule\end{tabularx}\par\endgroup
+\code{--archive-source} 先核对交付文件，再返回原始测量版本摘要。\code{--source} 计算当前主实验源码摘要。三进程补测源码的完整摘要见 \code{roles/meta.json} 中。
 
-\sub{结果适用范围}
-默认配置下，双因子模式的主要认证开销来自构造应答，该阶段占认证均值的 46.390\%。表 3 中三组补测的双因子认证均值均高于对应的单因子结果。参数选择还需考虑安全要求和通信预算。
+\sub{本机重新测量}
+使用 C11 编译器、Make、CMake 3.20 及以上、Python 3.8 及以上、XeLaTeX、ctex 和 pgfplots。\code{make dual-reproduce} 包含以下步骤。
+\begin{sig}
+make test
+make roles-timing
+make dual-timing
+make benchmark
+make timing
+make signatures
+make test-data verify-bio
+make dual-report
+make dual-pdf
+\end{sig}
+\code{make test-data verify-bio} 需要五组特征及参考均值，准备方法见 \code{data/README.md}。外部输入可用 \code{DATA_DIR} 指定。
 
-原研究第 7 章表 7.1 给出的 Kyber 最高参数组单因子和双因子时间分别为 73.990 和 180.803 微秒。本文包含 CPace 绑定和命令授权，且实现与环境不同。评估新增开销采用同一程序内的配对差值，原文数字仅供辨别计时范围。
-\sub{资料来源}
-原项目论文第 6、7 章及配套实验数据；\href{https://eprint.iacr.org/2026/3337}{IACR ePrint 2026/3337 图 8}；
-\href{https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-cpace-21}{CPace 草案第 21 版}；
-\href{https://github.com/open-quantum-safe/liboqs/blob/main/tests/speed_kem.c}{liboqs 的 KEM 分项计时程序}。
+\clearpage\sub{实验记录与复核方法}
+本报告的模式目录为 \code{results/dual/}。原始归档在 \code{results/}，复测写入 \code{build/}。两种方式生成的报告同名，需要对照时先另存。
+\par\begingroup\small\centering
+\tabletitle{records}{测量记录与统计依据}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+文件 & 记录与核对方法\\\midrule
+\code{roles/timing.csv} & 每种模式、每组参数各记录 1,200 次注册和认证。两列分别统计，同一行不代表同一凭据。\\
+\code{roles/meta.json} & 补测顺序、环境、时间、负载及摘要。\\
+模式目录的 \code{ipc.csv} & 默认参数首测的 6 批三进程认证，共 1,200 条。\\
+\code{combined.csv} & 模式目录下 3,600 条进程内记录。注册与认证各累加四个连续阶段，参与方用时已含在其中。\\
+\code{web.csv}、\code{meta.json} & 模式目录下 18 批独立认证的分段总时间，以及同目录三份 CSV 的摘要和运行环境。\\
+\code{web512.csv} 等 & 逐次独立认证，每组参数下两种模式各 1,000 次。\\
+\code{signatures.csv} & 八组签名参数各 1,000 次独立认证。\\
+\code{mlkem*.csv}、\code{raw.csv} & 配对计时和常规验收记录，均附同名 \code{.meta} 文件。\\
+\code{features.csv}、\code{distances.csv} & 逐组接口判定计数与五组汉明距离直方图。\\
+\bottomrule\end{tabularx}\par\endgroup
+各文件以纳秒记录耗时。逐次记录除以 1000 换算为微秒，分批记录还需除以该批会话数。重建时核对处理器、内存、操作系统、架构、编译条件和时钟。
+
+\section{评估结论}
+\textbf{三进程时延}\quad 默认参数下，注册平均 769.35 微秒，认证平均 852.19 微秒，认证 P95 为 918.39 微秒。首测与复测分别有 50 次和 11 次认证超过 1 毫秒，两次各测 1,200 次。
+
+\textbf{计算与特征比对}\quad 进程内认证平均用时 776.17 微秒，TEMPO 绑定占 45.6\%。阈值为 150 位时，同人样本通过 1560/1642，真实接受率为 95.006\%。离线异人配对中有 1/726768 对通过比对，特征误接受率为 0.000138\%。
+
+\textbf{独立认证}\quad 类别 5 的逐次计时中，双因子方案平均用时 392.06 微秒，Dilithium5 平均用时 457.27 微秒。
+
+\textbf{通信与存储}\quad 一次认证的协议字段共 12739 字节，分角色接口传递 14307 字节，三进程示例合计 14364 字节。设备每增加一个凭据位置，快照增加 3338 字节。同一站点每增加一个账户，快照增加 3416 字节。
+
 \end{document}

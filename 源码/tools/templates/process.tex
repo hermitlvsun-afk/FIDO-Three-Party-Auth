@@ -1,0 +1,48 @@
+\newtopic{计时范围与样本安排}\label{scope}
+\par\begingroup\small\centering
+\tabletitle{scope}{不同测试所记录的操作及凭据使用方式}
+\begin{tabularx}{.98\linewidth}{@{}lXX@{}}\toprule
+测试 & 计时范围 & 凭据与样本\\\midrule
+三进程注册 & 发送 \code{START} 至收到 \code{RESULT} & 每轮新建设备和账户，配置后注册\\
+三进程认证 & 发送 \code{START} 至收到 \code{RESULT} & 每批复用最后一次注册的凭据\\
+进程内模拟 & 在场确认后至临时状态清理结束 & 每轮在新设备上先注册，再认证一次\\
+独立认证 & 从生成挑战到验证响应 & 分批计时使用不同凭据，逐次计时复用同一凭据\\
+\bottomrule\end{tabularx}\par\endgroup
+三组参数按六种排列轮换顺序。每组测 6 批，每批预热 30 次，记录 200 次。设备发行、进程启动、人工操作、外部网络和持久化写入均在计时范围之外。@inputdetail@
+
+\section{三进程注册与认证}
+\sub{分角色接口的操作时延}
+\code{examples/roles_ipc.c} 分别启动服务器、认证器和客户端。客户端通过两对命名管道交换消息。认证器模拟在场确认，服务器返回结果后结束本次计时。
+\par\begingroup\small\centering
+\tabletitle{ipc}{本机三进程时延（微秒）及超过 1 毫秒的次数}
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{.99\linewidth}{@{}lXrrrrrr@{}}\toprule
+参数组 & 操作 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
+@ipctable@
+\bottomrule\end{tabularx}\par\endgroup
+每行汇总 1,200 次操作。对升序排列的 $n$ 个样本，按位置 $1+p(n-1)$ 线性插值计算分位数。P95 和 P99 分别取 $p=0.95$ 和 $0.99$。
+
+\newtopic{默认参数下的两次认证测量}
+@initial@只测 ML-KEM-1024，每批新注册一份凭据。@extended@覆盖三组参数，每批用最后一次注册的凭据继续认证。两次测量均为 6 批，每批预热 30 次后连续记录 200 次。注册时延取自三组参数的实验。
+\par\begingroup\small\centering
+\tabletitle{ipcdist}{ML-KEM-1024 的时延分布（微秒）}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{.99\linewidth}{@{}Xrrrrrr@{}}\toprule
+项目 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
+@ipcdist@
+\bottomrule\end{tabularx}\par\endgroup
+
+\sub{批次间的时延波动}
+\par\begingroup\small\centering
+\tabletitle{ipcbatches}{每批平均时延（微秒）及超过 1 毫秒的次数}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule
+& \multicolumn{2}{c}{@initial@认证} & \multicolumn{2}{c}{@extended@认证} & \multicolumn{2}{c}{本次注册}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+批次 & 均值 & 次数 & 均值 & 次数 & 均值 & 次数\\\midrule
+@ipcbatches@
+\bottomrule\end{tabularx}\par\endgroup
+\textbf{认证}\quad @initial@中，@oldtail@。@extended@中，@newtail@。@tailnote@
+
+\textbf{注册}\quad @regtail@。每次注册均启动三个新进程，计时从设备配置完成后的注册请求开始。
+
+@extended@记录了各组开始和结束时的一分钟系统平均负载。默认参数下，采样值介于 @loadlow@ 和 @loadhigh@ 之间。@initial@没有同期负载记录，个别较慢请求的原因尚不能确定。

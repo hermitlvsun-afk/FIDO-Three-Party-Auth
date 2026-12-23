@@ -1,0 +1,37 @@
+\clearpage\section{独立认证的计算开销比较}
+\sub{测试方法}\label{sigtest}
+每种方案预热 30 次，再对同一凭据连续完成 1,000 次认证。KEM 的单、双因子模式轮换先后顺序，签名方案按算法逐组计时。计时包括挑战生成、客户端准备、认证器响应和服务器验证。注册、PIN 授权、消息编解码、进程通信和特征提取均在计时范围之外。
+
+\par\begingroup\small\centering
+\tabletitle{comparisons}{@focusmode@方案与签名方案的独立认证平均用时（微秒）}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{.99\linewidth}{@{}lXrrrr@{}}\toprule
+类别 & 方案 & 认证器 $T$ & 客户端 $C$ & 服务器 $S$ & 总耗时\\\midrule
+@comparisons@
+\bottomrule\end{tabularx}\par\endgroup
+加粗行采用本报告的@focusmode@方案。Dilithium2 属于类别 2，星号表示将它列在首组供跨类别参考。Falcon 无类别 3 参数。SPHINCS+ 采用 SHAKE 的 128f、192f、256f simple 参数。
+
+\sub{各参与方的计时边界}
+认证器生成应答，客户端校验站点并准备消息，服务器生成挑战并验证响应。签名方案由认证器对认证数据和客户端数据摘要签名，服务器验签。@sigscope@
+
+每轮核对 $RT(T)+RT(C)+RT(S)$ 与总耗时。先按纳秒求均值，再换算为微秒。部分客户端操作只有数百纳秒，微小差异需结合计时器分辨率解读。
+
+\newtopic{认证器与三方总耗时}
+图~\ref{fig:ratio} 以同组 ML-KEM 的用时为基准。每个点为签名方案耗时均值除以本组基准均值。比值为 2 表示该项签名方案平均用时为基准的两倍。
+\begin{center}
+{\small \tikz[baseline=-.5pt]\fill[accent](0,0)circle(2.9pt);\quad 认证器耗时比
+\qquad\tikz[baseline=-.5pt]\draw[line width=.85pt,fill=white](0,0)circle(2.65pt);\quad 三方总耗时比\par}
+\vspace{3mm}
+\begin{tikzpicture}[font=\small,inner sep=1.3pt]
+@comparisonchart@
+\end{tikzpicture}
+\figtitle{ratio}{独立认证时间比（签名方案 / @focusmode@方案，横轴为对数刻度）}
+\end{center}
+图中左列 512、768、1024 表示作为基准的 ML-KEM 参数。星号一行只用于跨类别观察。其余七组对照中，签名方案的三方总耗时为对应@focusmode@方案的 @sigmin@ 至 @sigmax@ 倍。
+
+\sub{类别 5 的计算开销}
+@discuss@
+
+\sub{认证因子与验证条件}
+@factors@

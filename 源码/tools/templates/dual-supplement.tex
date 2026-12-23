@@ -1,0 +1,58 @@
+\sub{单因子与双因子的配对计时}
+\par\begingroup\small\centering
+\tabletitle{paired}{同轮两种模式的组合认证均值与差值（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 参数组 & 单因子 & 双因子 & 双因子增量 & 均值比（倍）\\\midrule
+@levels@
+\bottomrule\end{tabularx}\par\endgroup
+每种模式预热 30 轮，记录 1,000 轮，交替执行两种模式。双因子使用两份全零特征，汉明距离为 0。增量包括盲化因子传递、特征加解密和匹配。
+%%PART%%
+@tarvalue@
+%%PART%%
+@farvalue@
+%%PART%%
+\clearpage\section{双因子特征匹配实验}
+\sub{同一身份与不同身份的特征配对}
+每个身份取文件中的前五个样本。前四个 512 维向量逐维求均值，作为注册参考，第五个用于验证。两者分别与 CASIA 均值逐维比较，大于均值记为 1，其余记为 0。不足五个样本的身份不参与配对。
+
+每组 $n$ 个身份产生 $n$ 对同一身份样本和 $n(n-1)$ 对不同身份样本，按注册与验证方向配对。汉明距离不超过阈值时接受。TAR 和 FAR 分别为同一身份和不同身份样本的接受比例。\par
+\par\begingroup\small\centering
+\tabletitle{sets}{阈值为 150 位时的匹配结果}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 数据集 & 读取 & 入选 & 通过数 & TAR（\%） & 不同身份对 & 误接受数\\\midrule
+@datasets@
+\midrule
+@allpairs@
+\bottomrule\end{tabularx}\par\endgroup
+五组合计，同一身份匹配成功 @counts@。汇总比例按配对数加权。
+\sub{不同数据集的匹配结果}
+\matchanalysis
+
+不同身份对按数据集分别构造，合计不包含跨数据集配对。样本量较大的组在汇总结果中占有更多配对。每个身份可参与多次比对，配对结果之间存在相关性。
+
+两份特征分别与同一盲化因子异或后，汉明距离保持不变。为计算不同阈值下的通过数，离线实验直接统计量化特征间的距离，完整认证流程另见表~\ref{tab:features}。
+
+\newtopic{匹配阈值对通过率和误接受率的影响}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=.98\linewidth,height=7cm,axis lines*=left,grid=major,grid style={gray!20},
+tick label style={font=\small},label style={font=\small},ymin=80,ymax=101,xmode=log,
+xlabel={误接受率 FAR（\%）},ylabel={真实接受率 TAR（\%）},
+xmin=0.0001,xmax=1,xtick={0.0001,0.001,0.01,0.1,1},
+xticklabels={0.0001,0.001,0.01,0.1,1}]
+\addplot[black,thick,no marks] coordinates {@roc@};
+\addplot[black,only marks,mark=*,mark size=2pt] coordinates {@operating@};
+\node[anchor=north west,font=\small] at (axis cs:0.00015,94.7) {阈值 150 位};
+\end{axis}
+\end{tikzpicture}
+\figtitle{roc}{五组特征在低误接受率区间的 ROC 曲线}
+\end{center}
+按整数阈值从小到大累加距离直方图。横轴采用对数刻度，只绘制 FAR 大于零的点。@changes@
+\par\begingroup\small\centering
+\tabletitle{threshold}{不同阈值下的汇总匹配结果}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 阈值（位） & 误拒绝 & 误接受 & TAR（\%） & FAR（\%）\\\midrule
+@thresholds@
+\bottomrule\end{tabularx}\par\endgroup
+
+\sub{特征误接受率的统计范围}
+阈值为 150 位时，按各组内异人有序配对总数计算特征误接受率。该值反映已提取特征的离线比对结果。服务器还需验证本次挑战对应的设备凭据，完整认证的同人样本结果见下一节。
+
+本次使用预先提取的特征，计时从协议处理开始。图像采集、特征提取和活体检测耗时另计。

@@ -1,7 +1,7 @@
+#include "biometric.h"
 #include "webauthn.h"
 #include <assert.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <oqs/oqs.h>
 #include <sodium.h>
 #include <string.h>
@@ -14,10 +14,27 @@ static Response exchange(Server *s, Authenticator *t, Session *session, const by
     assert(begin(s, session, tb, !s->registered));
     Challenge delivered = session->challenge;
     Response reply;
-    assert(!respond(t, rp, s->pk, &delivered, tb, false, feature, &reply));
-    assert(!respond(t, "other.org", s->pk, &delivered, tb, true, feature, &reply));
-    assert(respond(t, rp, s->pk, &delivered, tb, true, feature, &reply));
+    assert(!respond(t, rp, s->site->pk, &delivered, tb, false, feature, &reply));
+    assert(!respond(t, "other.org", s->site->pk, &delivered, tb, true, feature, &reply));
+    assert(respond(t, rp, s->site->pk, &delivered, tb, true, feature, &reply));
     return reply;
+}
+
+static void feature_encoding(void) {
+    uint8_t ref[64] = {0}, probe[64] = {0};
+    bio_set(ref, 0, 1);
+    bio_set(ref, 1, 0);
+    bio_set(ref, 7, 1);
+    bio_set(ref, 8, 1);
+    bio_set(ref, 511, 1);
+    assert(ref[0] == 0x81 && ref[1] == 0x80 && ref[63] == 0x01);
+    assert(bio_distance(ref, ref) == 0);
+    assert(bio_distance(ref, probe) == 4);
+    bio_set(probe, 0, 1);
+    bio_set(probe, 8, 1);
+    assert(bio_distance(ref, probe) == 2);
+    for (size_t i = 0; i < sizeof ref; ++i) probe[i] = (uint8_t)~ref[i];
+    assert(bio_distance(ref, probe) == 512);
 }
 
 static void exercise(bool dual) {
@@ -60,57 +77,15 @@ static void exercise(bool dual) {
         r.box[BOX-1] ^= 1;
         assert(!verify(&s, &a, &r));
     }
+    clear_server(&s);
     puts(dual ? "Two-factor WebAuthn passed" : "Single-factor WebAuthn passed");
-}
-
-static void lfw(void) {
-    const char *deps = getenv("DATA_DIR");
-    if (!deps || !*deps) { puts("LFW skipped (set DATA_DIR to enable)"); return; }
-    char path[4096];
-    snprintf(path, sizeof path, "%s/expect_all_CASIA.txt", deps);
-    FILE *mean = fopen(path, "r");
-    snprintf(path, sizeof path, "%s/datasets_npy/lfw_features.txt", deps);
-    FILE *data = fopen(path, "r");
-    assert(mean && data);
-    double threshold[512], sum[512] = {0};
-    byte enrollment[BIO] = {0}, sample[BIO] = {0};
-    for (int i = 0; i < 512; i++) assert(fscanf(mean,"%lf",&threshold[i]) == 1);
-    int users, n, width;
-    assert(fscanf(data,"%d",&users) == 1);
-    do {
-        assert(users-- > 0 && fscanf(data,"%d%d",&n,&width) == 2 && width == 512 && n >= 0);
-        if (n < 5)
-            for (int i = 0; i < n*width; i++) assert(fscanf(data,"%*lf") != EOF);
-    } while (n < 5);
-    for (int j = 0; j < 5; j++) {
-        for (int i = 0; i < 512; i++) {
-            double x;
-            assert(fscanf(data,"%lf",&x) == 1);
-            if (j < 4) sum[i] += x;
-            else {
-                enrollment[i/8] |= (sum[i]/4 > threshold[i]) << (7-i%8);
-                sample[i/8] |= (x > threshold[i]) << (7-i%8);
-            }
-        }
-    }
-    fclose(mean);
-    fclose(data);
-    Server s;
-    Authenticator t = {0};
-    Session session = {0};
-    assert(init_server(&s, rp, true, 150));
-    Response r = exchange(&s, &t, &session, enrollment);
-    assert(verify(&s, &session, &r));
-    r = exchange(&s, &t, &session, sample);
-    assert(verify(&s, &session, &r));
-    puts("LFW enrollment (4) and held-out authentication (1) passed");
 }
 
 int main(void) {
     assert(sodium_init() >= 0);
     OQS_init();
+    feature_encoding();
     exercise(false);
     exercise(true);
-    lfw();
     OQS_destroy();
 }

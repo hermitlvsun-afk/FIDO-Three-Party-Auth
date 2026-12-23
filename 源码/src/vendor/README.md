@@ -1,11 +1,8 @@
-# 离线构建依赖
+# 离线依赖与适配记录
 
-以下源码压缩包随仓库分发，SHA256SUMS 用于校验，原始许可与子模块声明保留在各自的源码包中。
+构建脚本核对 SHA256SUMS 后解压源码，保留归档中的许可文件。依赖版本或编译器发生变化时先保存复测结果，再执行 make distclean 和 make deps。
 
-| 组件 | 来源 | 本项目用途 |
-|---|---|---|
-| [liboqs](https://github.com/open-quantum-safe/liboqs/tree/154ae5cc3328e26cabe4ac4fec3019e5cecb4611) | 配套 Git 仓库的 154ae5cc 提交导出，0.10.0-dev | Kyber512、768、1024 |
-| [libsodium](https://libsodium.org/) | 配套稳定版源码包 1.0.19 | Ristretto255、HKDF、哈希和认证加密 |
-| [OpenSSL](https://github.com/openssl/openssl/releases/tag/openssl-3.0.18) | 官方 3.0.18 源码包，已核对发布摘要 | P-256 ECDH 和 liboqs 后端 |
-
-在源码目录执行 make deps。首次构建从本地归档解压并编译三个静态库。依赖输出仅存于 build/vendor。更换平台、工具链或依赖版本后执行 make distclean 再重建。三个版本用于复现实验，Kyber 与标准化的 ML-KEM 存在差异。部署前请评估版本维护状态和安全更新。
+- [liboqs 154ae5cc](https://github.com/open-quantum-safe/liboqs/tree/154ae5cc3328e26cabe4ac4fec3019e5cecb4611) 提供随机数、SHA3、SHAKE 和参考代码。最小构建保留一个 Kyber 目标以满足旧版构建配置。应用不调用 Kyber 接口。另编译 Dilithium2/3/5、Falcon-512/1024 和 SPHINCS+-SHAKE-128f/192f/256f-simple，仅用于独立认证的签名对照实验。
+- [libsodium 1.0.19](https://libsodium.org/) 提供随机数、摘要、认证加密、HMAC 和内存清理。
+- build.sh 将归档中的 pqcrystals 便携参考代码复制到 build/vendor/ref，按 FIPS 203 算法 13 在种子后追加参数 k，重命名符号后分别编译 k=2、3、4。上层对外部公钥进行系数范围检查。解封装使用本地生成或经认证加密恢复的内部密钥。原始源码包保持不变。
+- 此为项目自维护的研究适配，未经 FIPS 认证。只在固定长度字节数组上使用内部接口。三组均比对独立实现生成的公钥及解封装结果。512 使用 tests/fixture512.cjs（Node.js、OpenSSL 3.5），768、1024 使用 tests/fixtures.py（Python cryptography）。重新生成时随机封装会改变向量文件。日常验收直接读取随附的二进制文件，无需安装这两种工具。

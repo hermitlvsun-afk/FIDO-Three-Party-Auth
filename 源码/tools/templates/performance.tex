@@ -1,0 +1,204 @@
+\documentclass[UTF8,12pt,fontset=fandol]{ctexart}
+\usepackage[a4paper,left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fvextra,tikz,pgfplots,fancyhdr,hyperref}
+\pgfplotsset{compat=1.18}
+\definecolor{accent}{HTML}{244F61}
+\definecolor{dimtext}{HTML}{485459}
+\usetikzlibrary{patterns.meta}
+\tikzset{
+ segment/.style={draw=black!75,line width=.35pt},
+ marksA/.style={segment,fill=white},
+ marksB/.style={segment,fill=accent!18},
+ marksC/.style={segment,pattern={Lines[angle=45,distance=4pt,line width=.44pt]},pattern color=accent},
+ marksD/.style={segment,fill=accent},
+ guide/.style={black!21,line width=.35pt}}
+\newcommand{\keymark}[2]{\tikz[baseline=.35pt]\draw[#1] (0,0) rectangle (.50,.26);\hspace{.36em}#2}
+\hypersetup{hidelinks,pdftitle={@title@性能评估报告}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{dimtext}@title@}
+\fancyhead[R]{\small\color{dimtext}性能评估报告}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\ctexset{section/format=\LARGE\bfseries,section/beforeskip=14pt,section/afterskip=6pt,
+subsection/format=\large\bfseries,subsection/beforeskip=11pt,subsection/afterskip=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.34}
+\setcounter{tocdepth}{1}
+\raggedbottom
+\newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\sub}[1]{\subsection{#1}}
+\newcommand{\newtopic}[1]{\clearpage\subsection{#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=none,xleftmargin=7pt,breaklines=true}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\tabletitle}[2]{\par\refstepcounter{table}\label{tab:#1}{\small\bfseries 表~\thetable\quad #2\par}\nobreak\vspace{1pt}}
+\newcommand{\figtitle}[2]{\par\refstepcounter{figure}\label{fig:#1}{\small 图~\thefigure\quad #2\par}}
+\begin{document}
+\thispagestyle{empty}
+\vspace*{15mm}
+\begin{center}
+{\fontsize{23}{34}\selectfont\bfseries @title@\par}
+\vspace{4mm}
+{\fontsize{26}{34}\selectfont\bfseries 性能评估报告\par}
+\vspace{8mm}
+{\color{accent}\rule{41mm}{1pt}\par}
+\end{center}
+\vspace{8mm}
+{\setlength{\parskip}{8pt}\tableofcontents}
+
+\clearpage\section{评估概述}
+@summarytext@
+
+默认参数为 ML-KEM-1024。表~\ref{tab:overview} 列出三进程分角色调用与进程内模拟的注册和认证时延。
+
+\par\begingroup\small\centering
+\tabletitle{overview}{默认参数下的注册与认证时间（微秒，各 1,200 次）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule
+调用方式 & 注册均值 & 注册 P95 & 认证均值 & 认证 P95\\\midrule
+三进程分角色调用 & @ipcreg@ & @reg95@ & @ipcauth@ & @ipc95@\\
+进程内模拟 & @reg@ & @localreg95@ & @latency@ & @p95@\\
+\bottomrule\end{tabularx}\par\endgroup
+
+三进程计时从客户端发出请求到收到服务器结果，包含本机管道通信与进程调度。进程内计时用于分解各阶段的计算开销。两组实验的计时起点和凭据复用方式不同，时延差值中也包含这些影响。
+
+在独立 WebAuthn 认证对照中，@focusmode@方案平均用时 @sequential@ 微秒，Dilithium5 签名方案为 @sigtime@ 微秒。两者的计时范围见第~\ref{sigtest} 节。
+
+三进程示例完成一次注册和一次认证分别传递 @regwire@ 和 @authwire@ 字节。认证中，WebAuthn 的逻辑通信量为 @authweb@ 字节，CTAP 为 2496 字节。
+
+\section{实验环境与测试方法}
+\sub{运行环境}
+\par\begingroup\small\centering
+\tabletitle{t1}{硬件、软件及计时器}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule 项目 & 配置\\\midrule
+处理器与内存 & @cpu@，@arch@，@memory@\\
+系统与编译 & @os@，@cc@，C11，\code{@flags@}\\
+密码库 & liboqs（提交 \code{154ae5cc}），libsodium 1.0.19。ML-KEM 采用项目适配的便携 C 实现。\\
+参数 & ML-KEM-512、768、1024 对应 NIST 安全类别 1、3、5。首次配置与 TEMPO 固定使用 ML-KEM-768。@paramtext@\\
+计时器 & @timer@，标称分辨率 @resolution@ 纳秒。连续读取的最小正间隔为 @step@ 纳秒。\\
+\bottomrule\end{tabularx}\par\endgroup
+@process@
+\clearpage\section{进程内计算开销}
+\sub{首次配置、注册与认证}
+测试程序 \code{tests/benchmark/single.c} 每轮新建设备和账户。首次配置计量 \code{provision()} 的完整调用。注册和认证分别通过 \code{transact()} 调用分角色接口，统计从在场确认完成到临时状态清理结束的时间。
+\par\begingroup\small\centering
+\tabletitle{t2}{ML-KEM-1024 下的进程内耗时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 操作 & 均值 & 样本标准差 & 中位数 & P95 & P99 & 最大值\\\midrule
+@summary@
+\bottomrule\end{tabularx}\par\endgroup
+默认参数下，1,200 次进程内认证中有 @slow@ 次超过 1 毫秒。
+\sub{注册与认证的时间分布}
+\par\begingroup\small\centering
+\tabletitle{t3}{默认参数下各阶段的平均用时与占比}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 阶段 & 注册（微秒） & 占比（\%） & 认证（微秒） & 占比（\%）\\\midrule
+@defaultphases@
+\bottomrule\end{tabularx}\par\endgroup
+@stageanalysis@
+
+每次注册和认证都重新执行 TEMPO 绑定，绑定用时占比分别为 @regshare@\% 和 @share@\%。
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=.98\linewidth,height=4.55cm,axis lines*=left,ymajorgrids,
+grid style={black!15},tick style={draw=none},tick label style={font=\small},scaled y ticks=false,
+legend style={at={(.5,1.04)},anchor=south,draw=none,font=\small},legend columns=-1,
+xtick={1,10,25,50,75,90,99},xticklabels={P1,P10,P25,P50,P75,P90,P99},
+enlarge x limits=.018,ylabel={耗时（微秒）},ylabel style={font=\small}]
+@curves@
+\legend{ML-KEM-512,ML-KEM-768,ML-KEM-1024}
+\end{axis}
+\end{tikzpicture}
+\figtitle{percentile}{三组凭据参数下进程内认证耗时的分位数}
+\end{center}
+\newtopic{各参与方的运行时间}
+\par\begingroup\small\centering
+\tabletitle{t4}{三组凭据参数下各参与方的平均用时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}lXrrrr@{}}\toprule 参数组 & 操作 & 认证器 & 客户端及其他 & 服务器 & 合计\\\midrule
+@roles@
+\bottomrule\end{tabularx}\par\endgroup
+认证器时间为两次 \code{device_step()} 之和。服务器时间包括生成挑战及 \code{server_finish()}。总时间扣除这两项后计入“客户端及其他”，包括客户端计算、消息复制和句柄清理。各列独立四舍五入。
+\sub{参数变化对认证时间的影响}
+\begin{center}
+{\small \keymark{marksA}{生成挑战}\quad\keymark{marksB}{TEMPO 绑定}\quad\keymark{marksC}{生成响应}\quad\keymark{marksD}{验证与清理}\par}\vspace{3pt}
+\begin{tikzpicture}[font=\small]
+@phaseplot@
+\end{tikzpicture}
+\figtitle{phase}{不同凭据参数下的认证阶段耗时与 TEMPO 绑定占比}
+\end{center}
+凭据参数从 ML-KEM-512 调至 ML-KEM-1024 后，认证均值从 @first@ 变为 @latency@ 微秒。生成挑战和响应的合计用时从 @before@ 变为 @after@ 微秒。绑定使用固定参数，三组绑定均值相差至多 @bindspread@ 微秒，所占比例从 @firstshare@\% 变为 @share@\%。
+
+\newtopic{独立 WebAuthn 认证}
+独立认证使用已注册凭据，计时涵盖挑战生成、响应准备、认证器处理和服务器验证。每批按阶段处理 200 个会话，各阶段用时除以会话数得到单次均值。表~\ref{tab:t5} 末列列出同组进程内组合认证均值。
+\par\begingroup\small\centering
+\tabletitle{t5}{分批计时的独立认证与组合认证（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 认证器 & 客户端 & 服务器 & 独立认证 & 组合认证\\\midrule
+@web@
+\bottomrule\end{tabularx}\par\endgroup
+@webdetail@
+
+\sub{两种独立认证计时方法}
+\par\begingroup\small\centering
+\tabletitle{webtests}{独立认证平均用时（微秒）}
+\begin{tabularx}{.98\linewidth}{@{}Xrr@{}}\toprule 参数组 & 分批计时（1,200 次） & 逐次计时（1,000 次）\\\midrule
+@webtests@
+\bottomrule\end{tabularx}\par\endgroup
+分批计时每批注册 200 份凭据，每份使用一次。逐次计时复用同一凭据，每次更新挑战和连接状态。下章的签名对照采用逐次计时结果。
+@modeextra@
+@comparison@
+
+\clearpage\section{通信开销}
+\sub{注册与认证的消息组成}
+客户端与认证器交换绑定请求和应答，随后发送带有认证标签的命令。表~\ref{tab:t8} 按照实际发送方向统计协议字段，命令末尾的 32 字节认证标签单列。@keyscope@
+\par\begingroup\small\centering
+\tabletitle{t8}{ML-KEM-1024 下各消息的逻辑长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}lXrr@{}}\toprule 方向 & 消息 & 注册 & 认证\\\midrule
+@ledger@
+\bottomrule\end{tabularx}\par\endgroup
+首次配置的五条协议消息合计 $1216+1088+32+80+32=2448$ 字节，每台设备首次配置时单独计量。
+\begin{center}
+{\small \keymark{marksA}{S $\to$ C}\qquad\keymark{marksB}{C $\to$ T}\qquad\keymark{marksC}{T $\to$ C}\qquad\keymark{marksD}{C $\to$ S}\par}\vspace{2pt}
+\begin{tikzpicture}[font=\small]
+@flowplot@
+\end{tikzpicture}
+\figtitle{traffic}{各方向的逻辑通信量。S 为服务器，C 为客户端，T 为认证器}
+\end{center}
+
+\newtopic{协议字段、分角色接口与三进程传输量}
+WebAuthn 统计挑战、命令主体、认证器应答和提交给服务器的响应。CTAP 统计绑定请求、绑定应答和命令认证标签，每次共 $1312+1152+32=2496$ 字节。二者相加得到组合协议的逻辑通信量 $CC(T+C+S)$。
+\par\begingroup\small\centering
+\tabletitle{t9}{同一次操作在各统计范围内的通信量（字节）}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.98\linewidth}{@{}lXrrrrr@{}}\toprule 参数组 & 操作 & WebAuthn & CTAP & 组合协议 & 分角色接口 & 三进程示例\\\midrule
+@traffic@
+\bottomrule\end{tabularx}\par\endgroup
+\sub{默认参数下的认证通信量}
+@webformula@
+
+\textbf{分角色接口}\quad @pkdetail@
+
+\textbf{三进程示例}\quad \code{roles_ipc.c} 每条消息加 1 字节类型和 2 字节长度，共 10 条。控制消息 \code{START} 和 \code{OPEN} 各含 13 字节，\code{READY} 为空，\code{RESULT} 占 1 字节。每次成功操作增加 $10\times3+2\times13+1=57$ 字节。因此注册共传递 @regwire@ 字节，认证共传递 @authwire@ 字节。
+
+\textbf{进程内模拟}\quad \code{transact()} 的传输回调只经过挑战、绑定请求、绑定应答和提交的响应。默认参数下认证回调记录 @authcallback@ 字节，其余字段在进程内传递。
+
+\clearpage\section{存储开销}
+\sub{每份凭据的长期字段}
+@storage@
+\par\begingroup\small\centering
+\tabletitle{t10}{密钥、封装密文及单份凭据的字段长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & $P$ & $K$ & $Q$ & 认证器凭据 & 服务器凭据\\\midrule
+@sizes@
+\bottomrule\end{tabularx}\par\endgroup
+\sub{设备、站点和账户的加密快照}
+快照按 \code{src/state.c} 的格式序列化，含 24 字节随机数和 16 字节认证标签。@snapshot@
+\par\begingroup\small\centering
+\tabletitle{t11}{保存接口所需的快照缓冲区长度（字节）}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 首份设备快照 & 每增一项 & 共享站点 & 每个共享账户 & 独立账户\\\midrule
+@sealed@
+\bottomrule\end{tabularx}\par\endgroup
+\sub{多凭据与多账户的容量估算}
+默认参数下，设备有 $m\geq 1$ 个凭据位置，快照占 $3443+(m-1)\times3338$ 字节。删除中间凭据后，保留的空位仍占用空间。调用 \code{device_records_size(d)} 可查询当前设备需要的缓冲区长度。
+
+同一站点的 $n$ 个账户合计占 $4811+n\times3416$ 字节。以 100 个账户为例，共享站点需 346411 字节，逐个保存独立账户需 815600 字节。应用可通过 \code{site_blob_size()}、\code{account_blob_size()} 和 \code{server_blob_size()} 查询站点、共享账户和独立账户的快照长度。存储密钥、可信版本号和应用索引另行管理。
+
+@featuresection@
+@reproduction@
+\end{document}

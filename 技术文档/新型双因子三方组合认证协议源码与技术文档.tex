@@ -1,268 +1,2506 @@
-\documentclass[UTF8,11pt,fontset=fandol]{ctexart}
-\usepackage[a4paper,left=22mm,right=22mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
-\usepackage{booktabs,tabularx,xcolor,fancyhdr,pgfplots,fvextra,hyperref}
-\pgfplotsset{compat=1.18}
-\definecolor{ink}{HTML}{173752}
-\definecolor{accent}{HTML}{00776F}
-\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=ink}
-\pagestyle{fancy}\fancyhf{}
-\fancyhead[L]{\small\color{ink}新型双因子三方组合认证协议}
-\fancyhead[R]{\small\color{accent}C 接口技术手册}
-\fancyfoot[L]{\small\color{ink}C11\quad /\quad Kyber \quad /\quad CPace}
-\fancyfoot[R]{\thepage}
-\ctexset{section/format=\Large\bfseries\color{ink},subsection/format=\large\bfseries\color{accent}}
-\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.36}
+\documentclass[UTF8,12pt,fontset=fandol]{ctexart}
+\usepackage[a4paper,left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=17pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fvextra,tikz,hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\hypersetup{hidelinks,pdftitle={新型双因子三方组合认证协议源码与技术文档}}
+\pagestyle{plain}
+\ctexset{section/format=\LARGE\bfseries,subsection/format=\large\bfseries,subsection/beforeskip=10pt,subsection/afterskip=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.35}
 \setlength{\emergencystretch}{3em}
-\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\sub}[1]{\subsection*{#1}}
-\newcommand{\page}[1]{\clearpage\section{#1}}
-\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=leftline,rulecolor=\color{accent},xleftmargin=8pt,framesep=6pt,breaklines=true}
+
+\setcounter{tocdepth}{2}
+\hypersetup{bookmarksopen=true,bookmarksopenlevel=1,bookmarksdepth=2,bookmarksnumbered=true}
+\usepackage{multicol}
+\definecolor{manualink}{HTML}{263744}
+
+% Diagram styles. Horizontal distance is 5.8 cm between adjacent roles.
+\definecolor{protocol}{HTML}{245A68}
+\tikzset{
+  flow/.style={font=\small,align=center,>=Stealth,outer sep=0pt},
+  rolebox/.style={draw=manualink,line width=.76pt,rounded corners=2.6pt,
+    minimum width=37mm,minimum height=9.5mm,fill=white,inner sep=2pt,
+    font=\small\bfseries,text=manualink},
+  wirepath/.style={draw=manualink!47,line width=.50pt,dash pattern=on 2pt off 2pt},
+  connector/.style={draw=manualink!80,line width=.64pt},
+  direction/.style={connector,-{Stealth[length=2.0mm,width=1.6mm]},shorten >=.5pt},
+  packet/.style={draw=protocol,line width=.82pt,-{Stealth[length=2.3mm,width=1.75mm]}},
+  notice/.style={packet,dash pattern=on 3.2pt off 2.2pt},
+  msgtext/.style={midway,above=1.5pt,inner sep=1pt},
+  action/.style={draw=manualink!56,line width=.54pt,rounded corners=2pt,fill=white,
+    inner xsep=5pt,inner ysep=3.7pt,minimum height=7.4mm},
+  itemframe/.style={action,minimum width=43mm,minimum height=12.5mm},
+  framehead/.style={font=\small\bfseries,text=manualink,fill=white,inner xsep=4pt,inner ysep=1pt}
+}
+\newcommand{\participants}[1]{%
+  \foreach \i/\who in {0/认证器 T,1/客户端 C,2/服务器 S}{
+    \node[rolebox] (r\i) at (\i,0) {\who};
+    \draw[wirepath] (r\i.south)--(\i,-#1);
+  }}
+\newcommand{\sendmsg}[4]{\draw[packet] (#1,-#3)--node[msgtext]{#4}(#2,-#3);}
+\newcommand{\sendctl}[4]{\draw[notice] (#1,-#3)--node[msgtext]{#4}(#2,-#3);}
+\newcommand{\stepbox}[3]{\node[action] at (#1,-#2){#3};}
+\makeatletter
+\renewcommand*\l@section[2]{%
+  \par\addvspace{5.5pt}\begingroup\bfseries\color{manualink}%
+  \@dottedtocline{1}{0pt}{1.75em}{#1}{#2}\endgroup\nobreak}
+\renewcommand*\l@subsection{\@dottedtocline{2}{.25em}{2.8em}}
+\newcommand{\manualcontents}{%
+  \begingroup
+  \setlength{\columnsep}{9mm}\setlength{\multicolsep}{0pt}
+  \setlength{\parskip}{0pt}\setlength{\parindent}{0pt}
+  \renewcommand{\@pnumwidth}{1.4em}\renewcommand{\@tocrmarg}{1.8em}
+  \renewcommand{\@dotsep}{3.8}
+  \linespread{1}\fontsize{9.8}{14.25}\selectfont
+  \begin{multicols}{2}\raggedcolumns
+  \@starttoc{toc}%
+  \end{multicols}\endgroup}
+\makeatother
+\raggedbottom
+\newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
+\newcommand{\sub}[1]{\subsection{#1}}
+\newcommand{\newtopic}[1]{\clearpage\subsection{#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=none,xleftmargin=7pt,framesep=6pt,breaklines=true}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\tabletitle}[2]{\par\refstepcounter{table}\label{tab:#1}{\small\bfseries 表~\thetable\quad #2\par}\nobreak\vspace{-1pt}}
+\newcommand{\figtitle}[2]{\par\refstepcounter{figure}\label{fig:#1}{\small 图~\thefigure\quad #2\par}}
+\newcommand{\appsize}{\fontsize{9.35pt}{11pt}\selectfont}
+\DefineVerbatimEnvironment{appcode}{Verbatim}{fontsize=\appsize,baselinestretch=1.07,frame=none,xleftmargin=3pt,breaklines=true,breakanywhere=false}
 \begin{document}
-{\color{accent}\large C 接口技术手册}\par
-{\LARGE\bfseries\color{ink} 新型双因子三方组合认证协议}\par
-\textcolor{accent}{\rule{\linewidth}{1.1pt}}\par
+\thispagestyle{empty}
+\pdfbookmark[0]{目录}{contents}
+{\color{manualink}\fontsize{22}{30}\selectfont\bfseries 新型双因子三方组合认证协议\par}
+{\large 源码与技术文档\hfill\small 双因子认证}\par
+\vspace{5pt}{\color{manualink}\hrule height 0.8pt}
+\vspace{6pt}
+{\large\bfseries 目录}\par
+\manualcontents
 
-\section{接口范围与检索}
-本手册面向集成 C 接口的开发者。客户端 C 发起操作，令牌 T 持有设备凭据，服务器 S 保存账户记录。客户端与令牌授权模块（CTAP）通过 PIN 和 CPace 为一条指令授权。服务器还要求通过设备证明和生物特征匹配，两个结果必须来自同一会话。
-\sub{调用层次}
+\clearpage\section{项目概述}\begingroup\setlength{\parskip}{4pt}
+注册时，服务器为站点账户登记凭据公钥和参考特征密文。认证时，服务器先核验凭据，再将本次采集的生物特征与注册时的参考特征比对。
 
-{\small\begin{tabularx}{\linewidth}{Xll}\toprule
-用途 & 头文件 & 接口所在页 \\ \midrule
-建立账户和设备 & \code{fido.h} & 第 3 页 \\
-组合注册与认证 & \code{fido.h} & 第 4 页 \\
-会话与计时对象 & \code{fido.h} & 第 5 页 \\
-设置 PIN 与重启 & \code{ctap.h} & 第 6 页 \\
-绑定与命令授权 & \code{ctap.h} & 第 7 页 \\
-挑战与应答 & \code{webauthn.h} & 第 8 页 \\
-服务器决策 & \code{webauthn.h} & 第 9 页 \\
-\bottomrule\end{tabularx}}\par
+\sub{认证器的配置与使用}\label{sec:1.1}
+首次使用时，用户通过客户端为认证器设置个人识别码（PIN）。注册和认证时，用户在认证器上确认操作，并在客户端输入 PIN。客户端和认证器在本地完成命令授权。
 
-\sub{使用约定}
-应用通过 \code{provision} 和 \code{transact} 完成组合操作。底层的 \code{begin}、\code{respond}、\code{verify} 供独立模块测试使用。直接调用 \code{respond} 会跳过 CTAP 授权，不能据此判定整个组合流程已经成功。
+\begin{center}
+\begin{tikzpicture}[flow]
+\foreach \x/\who/\what in {-6/认证器 T/保存凭据私钥,0/客户端 C/构造命令,6/服务器 S/管理账户凭据}{
+  \node[rolebox,minimum width=36mm,minimum height=17.5mm] at (\x,0)
+   {\who\\[3.7pt]\normalfont\small\what};}
+\foreach \x/\y/\request/\reply in {-4.2/-1.8/命令/设备响应,1.8/4.2/挑战/完整响应}{
+  \draw[packet,shorten <=1.2pt,shorten >=1.2pt] (\y,.34)--node[msgtext]{\request}(\x,.34);
+  \draw[packet,shorten <=1.2pt,shorten >=1.2pt] (\x,-.34)--node[midway,below=1.5pt,inner sep=1pt]{\reply}(\y,-.34);}
+\end{tikzpicture}
+\figtitle{start}{注册与认证中的挑战、命令和响应}
+\end{center}
 
-所有结构体由调用方分配。除明确标注为可选的参数外，指针必须有效，且缓冲区至少覆盖声明长度。C 的数组形参会退化成指针，编译器无法替应用核对实际长度。输入和输出使用独立存储。所有字符串均以零字节结束，二进制字段按指定字节数处理。
-\sub{运行模型}
-一个 Server 代表一个账户，一个 Device 持有一份设备凭据。客户端、令牌和服务器在同一进程内顺序执行。应用对同一设备的操作应串行化。结构体含本地指针、填充与私有状态，不可将整块结构体直接发送给另一方。
-\page{构建、链接与依赖}
-\sub{目录与编译环境}
-本文以交付目录下的“源码”为工作目录。验收环境为 macOS 14.4.1、Apple Silicon 指令集、Apple Clang 15 和 C11。构建使用系统的 CommonCrypto 和 CoreFoundation，首次构建由 CMake、Make 和 Perl 从随附源码生成 liboqs、libsodium 与 OpenSSL 静态库。
+\sub{站点账户的双因子认证}\label{sec:1.2}
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.28}
+\tabletitle{37}{首次配置、注册与认证}
+\begin{tabularx}{.99\linewidth}{@{}lXXX@{}}\toprule
+阶段 & 认证器 T & 客户端 C & 服务器 S\\\midrule
+首次配置 & 确认用户在场，写入设备标识和 PIN 哈希值。 & 核对设备指纹，发送加密的 PIN 记录并验证回执。 & —\\[4pt]
+注册 & 在空位创建凭据，保管私钥和盲化因子。 & 处理 64 字节参考特征，提交注册响应。 & 登记公钥和特征密文。\\[4pt]
+认证 & 核验命令，递增计数器并生成验证符。 & 处理 64 字节当前样本，提交认证响应。 & 核验验证符和计数器，比对特征并返回结果。\\\bottomrule
+\end{tabularx}\par\endgroup
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-位置或变量 & 用途与要求 \\ \midrule
-\code{DATA_DIR} & 默认从 data 校验解压五组特征及 CASIA 均值。可指定外部同格式目录。 \\
-\code{JOBS} & 编译依赖的并行任务数，默认 4。 \\
-CFLAGS & 可追加诊断参数。验收程序依赖 assert 执行测试，请保留断言。 \\
-oqs & include/oqs 中的配置头和 lib/liboqs.a 必须来自同一构建，启用 Kyber1024。 \\
-libsodium-stable & 使用 src/libsodium 下的 include 和 .libs/libsodium.a，要求提供 Ristretto255 和 HKDF。 \\
-\bottomrule\end{tabularx}}\par
-
-\sub{构建目标}
+\sub{运行三进程示例}\label{sec:1.3}
+在“源码”目录执行 \code{make build/demo-roles_ipc}。以同一用户身份在该目录打开三个终端。终端一执行 \code{D=$(mktemp -d)} 和 \code{echo "$D"}，在其余两个终端将 \code{D} 设为输出的路径。
 \begin{sig}
-make
-make test
+./build/demo-roles_ipc server "$D" dual
+./build/demo-roles_ipc device "$D" dual
+./build/demo-roles_ipc client "$D" dual
+\end{sig}
+三个终端按顺序各执行一行，看到 \code{ready} 再启动下一端。成功时客户端依次输出 \code{setup OK}、\code{register OK} 和 \code{login OK}。各端输出见第~\ref{ipcdemo} 节。
+\par\endgroup
+
+\newtopic{接入步骤与模式选择}\label{modeguide}
+第~\ref{ipcdemo} 节用三个终端演示首次配置、注册和认证。第~\ref{appguide} 节的 \code{examples/roles_app.c} 将注册与认证分开运行，展示如何在进程退出前保存凭据和账户，重启后再加载。
+
+\textbf{选择认证模式}\quad 服务器创建账户或站点时设置 \code{dual} 和 \code{threshold}。客户端根据模式向 \code{client_respond()} 提供本轮输入。
+
+\begingroup\small\centering
+\tabletitle{modes}{单因子与双因子的调用差异}
+\begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
+配置项 & 单因子（\code{single}） & 双因子（\code{dual}）\\\midrule
+服务器初始化 & \code{server_new(rp, false, 0)} & \code{server_new(rp, true, 150)}\\[3pt]
+注册时的特征输入 & \code{NULL, 0} & 参考特征指针，长度 64 字节。\\[3pt]
+认证时的特征输入 & \code{NULL, 0} & 当前样本指针，长度 64 字节。\\[3pt]
+服务器验证 & 核对凭据、验证符和计数器等。 & 还需核对随机数并比对特征，示例要求汉明距离不超过 150 位。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+共享站点使用 \code{site_new()} 的同名参数。阈值范围为 0 至 512，单因子不进行特征比对。恢复时沿用原服务器标识符、模式和阈值。特征编码见第~\ref{bioapi} 节。
+
+\begingroup\small\centering
+\tabletitle{appprep}{应用与认证库的分工}
+\begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
+环节 & 应用提供 & 库的处理\\\midrule
+设备发行 & 将 \code{device_issue()} 输出的 32 字节指纹 \code{fp} 登记到可信设备清单，供客户端读取。 & 首次配置时核对设备公钥，后续绑定使用同一指纹。\\[4pt]
+用户确认 & 认证器接入在场确认回调，客户端取得 PIN。 & 确认用户在场后处理配置或授权请求。\\[4pt]
+连接与消息 & 客户端和服务器从同一受保护连接取得 32 字节令牌绑定状态 \code{tb}，应用负责消息收发、超时和回执。 & 按本轮挑战和 \code{tb} 构造、验证客户端消息。\\[4pt]
+状态保存 & 各端管理存储密钥与版本号，写入快照并确认写入成功。 & 编解码和验证快照，恢复设备与账户。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+应用通过消息传递本轮请求和响应，对象、操作句柄和回调上下文由各端分别管理。句柄的创建与释放见第~\ref{sec:8.1} 节。
+
+\clearpage\section{系统结构}
+\sub{各端持有的对象}\label{sec:2.1}
+应用包含头文件 \code{fido.h}，按角色调用接口。各进程启动时调用 \code{fido_init()}，在本地管理对象和本轮操作的句柄。
+
+\begingroup\small\centering
+\tabletitle{70}{长期对象和本轮操作句柄}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+进程 & 本端对象 & 使用范围\\\midrule
+认证器 T & \code{Device}、\code{DeviceOp} & 两次设备交互共用一个操作句柄。\\[3pt]
+客户端 C & \code{FidoFrame}、回调上下文 & 应用提供缓冲区和回调上下文。\\[3pt]
+服务器 S & \code{FidoSite}、\code{Server}、\code{ServerOp} & 会话句柄关联账户与本轮挑战。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\sub{CTAP 与 WebAuthn 的分工}\label{sec:2.2}
+服务器发出挑战后，客户端与认证器先在本地完成命令授权，再由客户端向服务器提交完整响应。图~\ref{fig:roles} 中的虚线箭头表示应用返回的结果。
+
+\begin{center}
+\begin{tikzpicture}[flow,x=5.8cm,y=1cm]
+\participants{7.24}
+\sendmsg{2}{1}{1.31}{挑战消息}
+\draw[wirepath,rounded corners=4pt] (-.29,-1.96) rectangle (1.29,-5.36);
+\node[framehead] at (.5,-1.96){CTAP 命令授权};
+\sendmsg{1}{0}{2.78}{绑定请求}
+\sendmsg{0}{1}{3.54}{绑定应答}
+\sendmsg{1}{0}{4.30}{命令与认证标签}
+\sendmsg{0}{1}{5.05}{认证器响应}
+\stepbox{2}{3.67}{保留会话\\[2pt]等待客户端响应}
+\sendmsg{1}{2}{6.11}{注册响应或认证响应}
+\sendctl{2}{1}{7.01}{验证结果}
+\end{tikzpicture}
+\figtitle{roles}{WebAuthn 消息流中的 CTAP 命令授权}
+\end{center}
+
+\textbf{CTAP}\quad 客户端与认证器通过 TEMPO 完成绑定。客户端生成认证标签，认证器核验后执行命令。每次绑定只授权一条命令。
+
+\textbf{WebAuthn}\quad 服务器收到的完整响应包含客户端消息和认证器的响应。注册时服务器保存公钥和参考特征密文，认证时核验验证符、计数器并比对特征。
+
+注册与认证的消息流分别见图~\ref{fig:webreg} 和图~\ref{fig:webauth}，接口调用见第~\ref{roleflow} 节。
+
+\newtopic{源码组织与模块依赖}\label{sec:2.3}\begingroup\setlength{\parskip}{3pt}
+图~\ref{fig:modules} 中，\code{roles.c} 调用 \code{wire.c} 编解码消息，调用 \code{webauthn.c} 处理凭据，调用 \code{ctap.c} 完成命令授权。实现文件位于 \code{src/} 目录。
+
+\begin{center}
+\begin{tikzpicture}[flow,mod/.style={itemframe,minimum width=45mm,minimum height=13mm}]
+\node[rolebox,minimum width=155mm,minimum height=10mm] (api) at (0,0)
+  {应用程序接口\qquad\normalfont\code{include/fido.h}};
+\node[mod] (prov) at (-5.5,-1.96){首次配置\\[2pt]\code{provision.c}};
+\node[mod] (role) at (0,-1.96){\textbf{注册与认证}\\[2pt]\code{roles.c}};
+\node[mod] (state) at (5.5,-1.96){状态保存与恢复\\[2pt]\code{state.c}};
+\foreach \n in {prov,role,state}
+  \draw[direction] (api.south -| \n.north)--(\n.north);
+\node[mod] (wire) at (-5.5,-4.36){消息编解码\\[2pt]\code{wire.c}};
+\node[mod] (web) at (0,-4.36){凭据处理\\[2pt]\code{webauthn.c}};
+\node[mod] (ctap) at (5.5,-4.36){本地命令授权\\[2pt]\code{ctap.c}};
+\coordinate (branch) at (0,-3.16);
+\draw[connector] (role.south)--(branch);
+\draw[direction] (branch) -| (wire.north);
+\draw[direction] (branch) -- (web.north);
+\draw[direction] (branch) -| (ctap.north);
+\fill[manualink!85] (branch) circle[radius=1.25pt];
+\node[mod,minimum width=100mm] at (-2.75,-6.47)
+ {初始化与对象管理\quad\code{fido.c}\\[2pt]密码算法实现\quad\code{vendor/}};
+\node[mod] (tempo) at (5.5,-6.47){口令认证密钥交换\\[2pt]\code{pake/tempo.c}};
+\draw[direction] (ctap.south)--(tempo.north);
+\end{tikzpicture}
+\figtitle{modules}{认证库的主要模块与调用关系}
+\end{center}
+
+\sub{从接口定位实现}\label{sec:2.4}
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.18}\tabletitle{109}{接入任务与源码位置}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+接入任务 & 源码位置 & 核对内容\\\midrule
+三端启动与收发 & \code{examples/roles_ipc.c} & 命名管道、传输头、回调与结果通知。\\
+对象管理 & \code{src/fido.c} & 初始化、创建设备和账户、释放对象。\\
+首次配置 & \code{src/provision.c} & 客户端和认证器各自的配置句柄。\\
+注册与认证 & \code{src/roles.c} & 会话启动、两次设备调用和本端结束。\\
+消息编码 & \code{src/wire.c} & 挑战与完整响应的字段顺序。\\
+凭据处理 & \code{src/webauthn.c} & 凭据处理、特征加密与距离比对。\\
+命令授权 & \code{src/ctap.c}、\code{src/pake/tempo.c} & 绑定、标签验证与授权尝试次数。\\
+快照与恢复 & \code{src/state.c} & 本端状态读写和凭据查询。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\vspace{6pt}首次配置的接口见第~\ref{sec:8.3} 节。设备已配置时，从第~\ref{splitapi} 节的注册或认证接口开始。
+\par\endgroup
+
+\newtopic{账户与凭据管理}\label{sec:2.5}
+单个独立账户用 \code{server_new()} 创建。多个账户共用同一站点时，先用 \code{site_new()} 创建站点，再为每个账户调用一次 \code{account_new()}。图~\ref{fig:mapping} 以同一台设备上的两份凭据为例。
+
+\begin{center}
+\begin{tikzpicture}[flow]
+\node[rolebox,minimum width=50mm] at (-5.17,0){认证器\quad\normalfont\code{Device}};
+\node[rolebox,minimum width=50mm] at (5.17,0){共享站点\quad\normalfont\code{FidoSite}};
+\foreach \y/\idx/\r in {-1.72/0/A,-3.62/1/B}{
+  \node[itemframe,minimum width=50mm,minimum height=14mm] (slot\r) at (-5.17,\y)
+    {\textbf{位置 \idx}\\[2pt]私钥 \r、设备计数器};
+  \node[itemframe,minimum width=50mm,minimum height=14mm] (acct\r) at (5.17,\y)
+    {\textbf{账户 \r}\\[2pt]公钥 \r、账户计数器};
+  \draw[connector] (slot\r.east)--node[fill=white,inner xsep=5pt,text=protocol]
+    {凭据标识符 \r}(acct\r.west);
+  \foreach \anchor in {slot\r.east,acct\r.west}
+    \fill[protocol] (\anchor) circle[radius=1.45pt];}
+\end{tikzpicture}
+\figtitle{mapping}{凭据标识符如何关联设备位置与服务器账户}
+\end{center}
+
+\textbf{注册两份凭据}\quad 先在默认位置 0 为账户 A 注册。完成后调用 \code{device_select(d, 1)}，成功后再为账户 B 注册。两份凭据共用设备的 PIN 和授权尝试次数，各自维护私钥和计数。每份凭据另有独立的盲化因子，服务器按账户保存参考特征密文。
+
+\textbf{选择账户}\quad 以账户 B 认证时，设备选择位置 1，服务器加载账户 B。应用在本地维护账户与位置的对应关系。设备响应带有凭据标识符，位置编号留在本地。
+
+\textbf{核对计数}\quad 设备生成认证响应时递增计数。服务器验证通过后才更新账户计数。若消息中断，设备计数可能领先。下次认证时服务器要求收到的计数严格大于最近一次通过验证的计数。
+
+选择凭据与共享站点的接口见第~\ref{sec:8.9} 节。中断后的登记核对见第~\ref{reconcile} 节。
+
+\clearpage\section{密码算法与参数}
+\begingroup\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.17}
+\sub{密码算法与用途}\label{sec:3.1}\label{sec:3.2}\label{sec:3.3}
+配置私钥在写入 PIN 哈希值后清除。每次绑定时，客户端生成临时密钥对，与认证器执行口令认证密钥交换协议（PAKE）TEMPO，所得绑定密钥只授权一条命令。注册时认证器保存凭据私钥，服务器登记凭据公钥。认证时双方通过密钥封装机制（KEM）建立共享密钥，用于生成和核验验证符。生物特征的传输另用两对密钥，见第~\ref{sec:5.4} 节。
+
+\begingroup\small\centering
+\tabletitle{165}{密码算法及其用途}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+算法 & 用途\\\midrule
+ML-KEM & 首次配置、绑定、凭据验证、传输盲化因子和生物特征。\\
+HKDF-SHA256 & 在首次配置中派生确认密钥、记录加密密钥和回执密钥。\\
+HMAC-SHA256 & 计算配置确认值、回执、命令的认证标签和验证符。\\
+SHA-256 & 计算配置公钥指纹、配置阶段的会话摘要及 PIN 哈希值。\\
+BLAKE2b & 计算服务器标识符摘要和验证符所需的消息摘要。\\
+SHAKE256 & 实现 TEMPO 的映射、确认标签计算和密钥派生。\\
+XChaCha20-Poly1305 & 加密并验证 PIN 记录、生物特征和持久化快照。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\sub{ML-KEM 参数集}\label{sec:3.4}
+首次配置和 TEMPO 固定使用 ML-KEM-768。编译宏 \code{FIDO_MLKEM} 选择凭据、站点加密和客户端一次性密钥对的参数集，默认值为 1024。三种参数集的共享密钥均为 32 字节。
+
+\begingroup\small\centering
+\tabletitle{193}{ML-KEM 参数集与字段长度（字节）}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+参数集 & NIST 安全类别 & 公钥 $P$ & 私钥 $K$ & 密文 $Q$\\\midrule
+ML-KEM-512 & 1 & 800 & 1632 & 768\\
+ML-KEM-768 & 3 & 1184 & 2400 & 1088\\
+ML-KEM-1024 & 5 & 1568 & 3168 & 1568\\\bottomrule
+\end{tabular}\par\endgroup
+
+切换参数集须重新编译库和应用（第~\ref{buildmake} 节）。恢复快照时须使用保存时的参数集。
+
+\sub{实现与依赖}\label{sec:3.5}
+\code{src/vendor/} 中的 liboqs（\code{154ae5cc}）提供随机数、SHA3、SHAKE 和 ML-KEM 参考代码。libsodium 1.0.19 提供摘要、密钥派生、消息认证、认证加密和内存清理。
+
+\code{src/vendor/build.sh} 按 FIPS 203 算法 13 调整密钥生成的种子输入，以 \code{project_mlkem_} 为符号前缀构建 \code{libmlkem.a}。接口见 \code{src/internal/kem.h}。公钥检查函数 \code{canonical} 逐项检查系数是否小于 3329。
+\par\endgroup
+
+\clearpage\section{CTAP 协议设计与实现}
+\sub{首次配置与命令授权}\label{sec:4.1}
+首次配置时，认证器保存 PIN 哈希值。注册或认证时，认证器先调用 \code{device_start()} 确认用户在场。绑定完成后，客户端生成认证标签，认证器核验标签并执行命令。
+
+\par\begingroup\centering
+\begin{tikzpicture}[flow]
+\node[rolebox] (t) at (0,0){认证器 T};
+\node[rolebox] (c) at (9.75,0){客户端 C};
+\foreach \x/\name in {0/t,9.75/c}
+  \draw[wirepath] (\name.south)--(\x,-13.53);
+\foreach \y/\name in {1.01/首次配置 PIN,8.58/注册或认证时的命令授权}{
+  \draw[manualink!38] (-1.9,-\y)--(11.65,-\y);
+  \node[framehead] at (4.875,-\y){\name};}
+\sendmsg{0}{9.75}{1.85}{配置公钥、随机挑战}
+\sendmsg{9.75}{0}{2.61}{ML-KEM 封装密文}
+\sendmsg{0}{9.75}{3.37}{设备密钥确认值}
+\stepbox{9.75}{3.88}{核验确认值，准备密文}
+\sendctl{9.75}{0}{4.57}{请求在场确认（\code{TOUCH}）}
+\stepbox{0}{5.07}{调用在场确认回调}
+\sendctl{0}{9.75}{5.75}{用户已确认（\code{TOUCHED}）}
+\sendmsg{9.75}{0}{6.51}{加密的 PIN 记录}
+\stepbox{0}{7.02}{保存 PIN 哈希值和设备标识}
+\sendmsg{0}{9.75}{7.77}{写入回执}
+\stepbox{9.75}{9.32}{计算输入的 PIN 哈希值}
+\sendmsg{9.75}{0}{10.04}{TEMPO 绑定请求}
+\stepbox{0}{10.56}{读取保存的 PIN 哈希值}
+\sendmsg{0}{9.75}{11.29}{TEMPO 绑定应答}
+\stepbox{0}{11.85}{得到绑定密钥 $b_T$}
+\stepbox{9.75}{11.85}{得到 $b_C$，生成认证标签}
+\sendmsg{9.75}{0}{12.64}{命令消息 $m$、认证标签 $t_{\rm auth}$}
+\stepbox{0}{13.21}{核验标签，执行命令}
+\end{tikzpicture}
+\figtitle{ctap}{首次配置与命令授权（虚线箭头为在场确认通知）}
+\par\endgroup
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.22}
+\tabletitle{243}{各阶段的执行方与调用关系}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+阶段 & 执行方 & 接口与处理过程\\\midrule
+Setup & 认证器、客户端 & 两端分别使用 \code{setup_device_*()} 和 \code{setup_client_*()}。\\
+Bind & 认证器、客户端 & 客户端发起绑定，认证器首次调用 \code{device_step()} 应答。\\
+Auth & 客户端 & \code{client_respond()} 内部调用 \code{auth()} 生成命令的认证标签。\\
+Validate & 认证器 & 第二次调用 \code{device_step()} 时由 \code{validate()} 核验标签。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\newtopic{认证器首次配置（Setup）}\label{sec:4.2}
+\begingroup\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.18}
+发行时，\code{device_issue()} 生成 ML-KEM-768 密钥对。发行方在可信记录中登记配置公钥的 SHA-256 指纹，客户端据此核验收到的公钥。两端的配置接口见第~\ref{sec:8.3} 节。
+
+\begingroup\small\centering
+\tabletitle{267}{首次配置时的消息与处理顺序（共 2448 字节）}
+\begin{tabularx}{.98\linewidth}{@{}llrX@{}}\toprule
+消息类型 & 方向 & 字节数 & 接收方的处理\\\midrule
+\code{PIN_OFFER} & T 至 C & 1216 & 核验 1184 字节公钥的编码和指纹，读入 32 字节挑战。\\
+\code{PIN_KEM} & C 至 T & 1088 & 用配置私钥解封装，得到共享密钥。\\
+\code{PIN_PROOF} & T 至 C & 32 & 核验设备确认值，准备加密记录，等待认证器确认用户在场。\\
+\code{PIN_RECORD} & C 至 T & 80 & 验证并解密，检查 PIN 格式及补零字节，写入配置。\\
+\code{PIN_RECEIPT} & T 至 C & 32 & 核验认证器对加密记录生成的回执。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{密钥派生}\quad 客户端对配置公钥执行封装，将密文发给认证器。两端拼接公钥指纹、挑战与密文，计算 SHA-256 摘要。\code{derive()} 以该摘要为盐、共享密钥为输入、\code{FIDO/PIN/ML-KEM-768/v1} 为上下文，用 HKDF-SHA256 派生三个 32 字节密钥，依次用于确认设备、加密记录和生成回执。
+
+\textbf{写入与确认}\quad 设备确认值和回执分别是对上述摘要和加密记录计算的 HMAC-SHA256。客户端将 PIN 补零至 64 字节，以该摘要为附加数据，用 XChaCha20-Poly1305 加密。记录加密密钥仅使用一次，nonce 为 24 个零字节。认证器写入 PIN 哈希值和设备标识（配置公钥指纹），随后清除配置私钥。回执缺失时，先核对设备是否已写入。
+
+\sub{客户端与认证器的绑定（Bind）}\label{binding}
+客户端计算当前输入的 PIN 哈希值，认证器读取已保存的摘要。双方以各自的摘要和同一设备标识执行 TEMPO。绑定状态 $bs$ 包含 32 字节密钥和可用标志。客户端和认证器的密钥分别记为 $b_C$ 和 $b_T$。
+
+\begingroup\small\centering
+\tabletitle{304}{绑定请求与应答的编码（字段长度以字节计）}
+\begin{tabular}{@{}llr@{}}\toprule
+方向 & 按发送顺序排列的字段 & 总字节数\\\midrule
+C 至 T & 会话标识（32）、$u$（96）、$v$（1152）、公开种子 $\rho$（32） & 1312\\
+T 至 C & 封装密文（1088）、确认标签（64） & 1152\\\bottomrule
+\end{tabular}\par\endgroup
+
+\code{bind_start()} 调用 \code{pake_start()} 生成临时密钥对并编码请求。认证器的 \code{bind_token()} 调用 \code{pake_reply()} 还原临时公钥，执行封装，派生确认标签与 $b_T$。
+
+客户端通过 \code{bind_finish()} 调用 \code{pake_finish()} 解封装，核对确认标签并清除临时私钥。标签相同时，$b_C$ 取派生密钥。解封装成功但标签不符时，$b_C$ 取独立的随机值。\code{bind_finish()} 成功只表示应答处理完毕，命令能否执行取决于认证器对认证标签的验证。
+\par\endgroup
+
+\newtopic{TEMPO 消息编码与密钥派生}\label{sec:4.4}
+\begingroup\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.18}\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\code{src/pake/tempo.c} 实现 TEMPO（\href{https://eprint.iacr.org/2025/1399}{Arriaga、Barbosa 与 Jarecki，2025，图 2}）。将会话标识、字符 C 和 T、设备标识及本端 PIN 哈希值依次拼为 98 字节的 $X$。SHAKE256 输入以 \code{TEMPO-768-v1}（ASCII，无结尾空字符）、一字节域号和 $X$ 开头。
+
+\begingroup\small\centering
+\tabletitle{319}{TEMPO 使用的 SHAKE256 输入与输出}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+域号 & 后续输入 & 输出\\\midrule
+1 & $\rho$、$r$ & 768 个 40 字节大端整数，各自对 3329 取模。\\
+2 & $\rho$、$v$ & 96 字节，与 $r$ 异或得到 $u$。\\
+3、4 & 临时公钥、$u\Vert v\Vert\rho$、封装密文、共享密钥 & 域号 3 生成 64 字节确认标签，域号 4 生成 32 字节绑定密钥。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+设临时公钥为 $(\mathbf t,\rho)$，$H_j^X$ 对应域号 $j$。客户端取 96 字节随机串 $r$，计算
+\[
+ v=\mathrm{Enc}\bigl(\mathbf t+H_1^X(\rho,r)\bigr),\qquad u=r\oplus H_2^X(\rho,v).
+\]
+$\mathrm{Enc}$ 将每两个 12 位系数按小端格式编码为 3 字节。认证器用 $u\oplus H_2^X(\rho,v)$ 恢复 $r$，再将 $v$ 解码并逐项减去 $H_1^X(\rho,r)$。向量加减均按模 3329 运算。
+
+\subsection[认证标签的生成与验证]{认证标签的生成与验证（Auth、Validate）}\label{sec:4.5}
+两端以 $b_i$（$i=C,T$）和 HMAC-SHA256 计算命令 $m$ 的认证标签。其中 $L$ 为 ASCII 串 \code{CTAP/TEMPO/command/v1}，不含结尾空字符。
+\[
+ k_i^{\rm auth}=\operatorname{HMAC}_{b_i}(L),\qquad
+ t_i=\operatorname{HMAC}_{k_i^{\rm auth}}(m).
+\]
+客户端随命令发送 32 字节认证标签 $t_C$。认证器以常数时间比较 $t_C$ 与 $t_T$，相等时才执行命令。
+
+\sub{绑定状态与授权尝试次数}\label{sec:4.6}
+两端在计算标签前清除可用标志 \code{bound}，派生子密钥后清除绑定密钥，计算标签后清除子密钥。本次命令结束或中断后，下一条命令需重新绑定。
+
+\begingroup\small\centering
+\tabletitle{362}{认证器上所有凭据共用的授权尝试次数（\code{failures}）}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+事件 & 处理方式\\\midrule
+客户端发现 PIN 格式有误 & 认证器未受理请求，次数不变。\\
+认证器受理绑定请求 & 应答前加一。中断或核验失败时保留该值。\\
+命令的认证标签核验通过 & 清零。服务器拒绝响应时仍为零。\\
+下一次操作开始时已达上限 8 & \code{device_start()} 返回 \code{FIDO_LOCKED}。\\\bottomrule
+\end{tabularx}\par\endgroup
+\par\endgroup
+
+\clearpage\section{WebAuthn 协议设计与实现}
+\sub{凭据注册}\label{sec:5.1}
+注册时，认证器选取空闲位置，服务器选择待登记的账户。客户端取得 64 字节参考特征。三端将 \code{enroll} 设为 \code{true}，服务器调用 \code{server_start()} 生成注册挑战。
+
+\begin{center}
+\begin{tikzpicture}[flow,x=5.8cm,y=1cm]
+\tikzset{action/.append style={font=\small\linespread{1.02}\selectfont,minimum width=39mm,inner ysep=3pt}}
+\participants{12.82}
+\stepbox{2}{1.37}{分配用户标识符\\[2pt]生成注册挑战}
+\sendmsg{2}{1}{2.64}{挑战、用户标识符、站点公钥}
+\stepbox{1}{3.32}{核对操作类型和模式}
+\sendmsg{1}{0}{4.30}{绑定请求}
+\sendmsg{0}{1}{5.16}{绑定应答}
+\stepbox{1}{5.99}{核对服务器标识符\\[2pt]生成命令和认证标签}
+\sendmsg{1}{0}{7.24}{注册命令、认证标签}
+\stepbox{0}{8.08}{核验标签，生成密钥对\\[2pt]保存私钥和盲化因子}
+\sendmsg{0}{1}{9.35}{凭据公钥、盲化因子密文}
+\stepbox{1}{10.19}{盲化并加密参考特征\\[2pt]组装注册响应}
+\sendmsg{1}{2}{11.48}{注册响应（含参考特征密文）}
+\stepbox{2}{12.31}{核验注册响应\\[2pt]登记公钥和参考特征密文}
+\end{tikzpicture}
+\figtitle{webreg}{双因子模式下的凭据注册}
+\end{center}
+
+\textbf{服务器标识符}\quad 三端使用同一 \code{rp}，如 \code{example.org}。客户端核对其 32 字节 BLAKE2b 摘要，再将挑战 $ch$ 与令牌绑定状态 $tb$ 拼成 64 字节的客户端消息 \code{data}。
+
+\textbf{账户与凭据}\quad 服务器生成用户标识符 \code{uid}，认证器生成凭据标识符 \code{cid}，各占 32 字节。认证器保存这两个标识符、服务器标识符摘要、私钥、盲化因子和计数器。
+
+\textbf{登记结果}\quad 服务器调用 \code{server_finish()} 核对响应，登记两个标识符、凭据公钥和参考特征密文，并将计数器置为 0。
+
+\newtopic{身份认证}\label{sec:5.2}
+服务器选择已登记的账户，认证器选中对应凭据。客户端采集并打包当前样本。三端将 \code{enroll} 设为 \code{false}。服务器调用 \code{server_start()}，用凭据公钥封装密钥，将封装密文、随机数和站点公钥随本次挑战发给客户端。
+
+\begin{center}
+\begin{tikzpicture}[flow,x=5.8cm,y=1cm]
+\tikzset{action/.append style={font=\small\linespread{1.02}\selectfont,minimum width=39mm,inner ysep=3pt}}
+\participants{12.82}
+\stepbox{2}{1.37}{生成认证挑战\\[2pt]用凭据公钥封装密钥}
+\sendmsg{2}{1}{2.64}{认证挑战、封装密文、随机数}
+\stepbox{1}{3.32}{核对操作类型和模式}
+\sendmsg{1}{0}{4.30}{绑定请求}
+\sendmsg{0}{1}{5.16}{绑定应答}
+\stepbox{1}{5.99}{核对服务器标识符\\[2pt]生成命令和认证标签}
+\sendmsg{1}{0}{7.24}{认证命令、认证标签}
+\stepbox{0}{8.08}{核验标签，递增计数器\\[2pt]解封装后生成验证符}
+\sendmsg{0}{1}{9.35}{验证符、盲化因子密文}
+\stepbox{1}{10.19}{盲化并加密当前样本\\[2pt]组装认证响应}
+\sendmsg{1}{2}{11.48}{认证响应（含样本密文）}
+\stepbox{2}{12.31}{核验凭据，比对特征\\[2pt]通过后更新计数器}
+\end{tikzpicture}
+\figtitle{webauth}{双因子模式下的身份认证}
+\end{center}
+
+\textbf{绑定与命令授权}\quad 客户端调用一次 \code{client_respond()}，触发两次设备回调。第一次与认证器完成 TEMPO 绑定，第二次传递带认证标签的命令并取回响应。认证器每收到一条请求，调用一次 \code{device_step()}。
+
+\textbf{客户端消息}\quad 客户端和服务器从同一受保护连接取得 32 字节的 $tb$。服务器将 \code{data} 中的挑战和 $tb$ 与会话记录比对。更换连接后，双方重新取得 $tb$。
+
+\textbf{认证结果}\quad 认证器核对命令中的 \code{uid}，服务器核对响应中的 \code{cid}。服务器核验验证符、计数器和随机数，再比对样本与参考特征。汉明距离不超过站点阈值时，特征匹配通过。
+
+\newtopic{响应字段与验证符}\label{sec:5.3}
+\begingroup\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.20}
+注册响应的 \code{proof} 携带凭据公钥，\code{box} 携带参考特征密文。认证响应中，这两个字段分别改为验证符和当前样本密文。
+
+\par\begingroup\small\centering
+\tabletitle{dual410}{双因子注册响应的字段（ML-KEM-1024）}
+\begin{tabular}{@{}lrll@{}}\toprule
+字段 & 字节数 & 来源 & 注册时的内容\\\midrule
+\code{dual} & 1 & 站点模式 & 双因子模式取 1\\
+\code{cid} & 32 & 认证器 & 新生成的凭据标识符\\
+\code{uid} & 32 & 服务器 & 本次分配的用户标识符\\
+\code{ad} & 42 & 认证器 & 服务器标识符摘要、初始计数及标志位\\
+\code{data} & 64 & 客户端 & 注册挑战与令牌绑定状态\\
+\code{proof} & 1568 & 认证器 & 凭据公钥\\
+\code{box} & 1704 & 客户端 & 加密参考特征\\\midrule
+合计 & 3443 & & \\\bottomrule
+\end{tabular}\par\endgroup
+
+\textbf{验证符的生成与核验}\quad 服务器在 \code{begin()} 中生成新的挑战 $ch$，用登记的凭据公钥 $pk_T$ 封装得到密文 $\phi$ 和共享密钥 $k_S$。服务器在会话中保留 $k_S$，将 $\phi$、32 字节随机数和站点公钥随挑战发给客户端。客户端构造的认证命令包含 $\phi$，认证标签覆盖整条命令消息。
+
+认证器核对服务器标识符摘要、用户标识符和认证模式。验证通过后，认证器递增计数器，生成认证数据 \code{ad}，用凭据私钥 $sk_T$ 解封装得到 $k_T$。
+\[
+ (\phi,k_S)\leftarrow\operatorname{Encaps}(pk_T),\qquad
+ k_T=\operatorname{Decaps}(sk_T,\phi).
+\]
+
+函数 \code{mac()} 计算 32 字节验证符 $\sigma$ 并将其写入 \code{proof}。$H$ 为输出 32 字节的 BLAKE2b，$\parallel$ 表示字节串拼接，HMAC 使用 SHA-256。
+\[
+  d=H(ch\parallel tb\parallel\phi),\qquad
+  \sigma=\operatorname{HMAC}_{k_T}(\mathrm{ad}\parallel d).
+\]
+服务器用会话中的 $k_S$ 与 $\phi$、收到的客户端消息和认证数据计算预期验证符，与 \code{proof} 比较。认证响应中的 \code{box} 携带本次样本密文。默认参数下，响应长度为 $171+32+1704=1907$ 字节。
+\par\endgroup
+
+\newtopic{生物特征的盲化、加密与比对}\label{sec:5.4}
+注册时的参考特征记为 $w$，认证时的样本记为 $w'$。二者均为 512 位向量，客户端以 64 字节数组传入。
+
+\begingroup\small\centering
+\tabletitle{dual464}{双因子认证使用的三组密钥}
+\begin{tabularx}{.91\linewidth}{@{}llX@{}}\toprule
+密钥对 & 生成时机 & 用途\\\midrule
+认证器凭据密钥对 & 注册 & 服务器用公钥封装，认证器用私钥解封装，计算验证符。\\
+客户端一次性密钥对 & 每次注册或认证 & 认证器向客户端传递盲化因子，客户端用一次性私钥恢复封装密钥。\\
+服务器加密密钥对 & 创建双因子站点 & 客户端加密盲化特征，服务器解密核对。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{传递盲化因子}\quad 认证器在注册时随机生成 64 字节的盲化因子 $s$，保存在 \code{mask} 字段中。每次操作时，认证器用客户端的一次性公钥封装，得到密钥 $k$，将封装密文和 $s\oplus H_{64}(k)$ 返回客户端。其中 $H_{64}(k)$ 表示以 $k$ 为密钥对空消息计算的 64 字节 BLAKE2b 输出。客户端解封装得到 $k$，恢复 $s$ 并与特征逐位异或。注册时得到 $w\oplus s$，认证时得到 $w'\oplus s$。
+
+\textbf{加密特征}\quad 客户端用服务器公钥封装新的密钥，以 XChaCha20-Poly1305 加密 96 字节明文。前 32 字节在注册时全为零，认证时填入服务器本次发出的随机数。后 64 字节为盲化特征。附加认证数据依次为服务器标识符摘要、用户标识符和凭据标识符。
+
+默认参数下，\code{box} 依次包含 1568 字节封装密文、24 字节 AEAD 随机数（nonce）、96 字节密文和 16 字节认证标签，共 1704 字节。
+
+\textbf{比对特征}\quad 服务器解密样本密文并核对本次发出的随机数，再解密参考特征密文。两份特征使用同一盲化因子，逐位异或时该因子抵消，汉明距离保持不变。
+\[
+ d_H(w\oplus s,w'\oplus s)=\operatorname{wt}(w\oplus w')=d_H(w,w').
+\]
+$\operatorname{wt}$ 表示取值为 1 的位数。认证时，\code{biometric()} 跳过两份明文的前 32 字节，调用 \code{bio_distance(sample+32, reference+32)} 比较后 64 字节。距离不超过站点阈值时，特征验证通过。位序与示例见第~\ref{bioapi} 节。
+
+\newtopic{服务器对响应消息的验证}\label{sec:5.5}\begingroup\setlength{\parskip}{3pt}\renewcommand{\arraystretch}{1.18}
+\code{verify()} 先检查会话是否属于当前账户且仍在等待响应。检查通过后，函数立即将会话标记为已使用。后续验证失败时，客户端须重新请求挑战。
+
+\textbf{会话与账户}\quad 服务器将响应中的挑战和令牌绑定状态与会话记录比较，再核对服务器标识符摘要、用户标识符、认证模式及两个标志位。
+
+\par\begingroup\small\centering
+\tabletitle{dual444}{认证数据的字段布局}
+\begin{tabular}{@{}lrll@{}}\toprule
+字节偏移 & 长度 & 字段 & 编码规则\\\midrule
+0 至 31 & 32 & 服务器标识符摘要 & 取自认证器保存的站点记录\\
+32 至 39 & 8 & 计数器 & 无符号整数，高位字节在前\\
+40 & 1 & 用户在场标志 & 已确认用户在场，取 1\\
+41 & 1 & 用户验证标志 & 固定为 0，特征由服务器比对\\\bottomrule
+\end{tabular}\par\endgroup
+
+\par\begingroup\small\centering
+\tabletitle{dual489}{注册与认证时的服务器验证条件}
+\begin{tabular}{@{}lll@{}}\toprule
+检查项 & 注册 & 认证\\\midrule
+账户状态 & 尚未登记凭据 & 已有登记记录\\
+凭据标识符 & 验证成功后登记 & 与登记值一致\\
+\code{proof} & 检查凭据公钥编码 & 核对 32 字节验证符\\
+计数器 & 初始值为 0 & 严格大于服务器记录\\
+特征密文 & 核对零值并保存密文 & 核对随机数及汉明距离\\\bottomrule
+\end{tabular}\par\endgroup
+
+\sub{凭据状态与计数器管理}\label{sec:5.6}
+认证器保存凭据私钥和盲化因子，服务器保存对应公钥和参考特征密文。双方通过凭据标识符关联记录，并各自维护计数器。
+
+下例的阈值为 150 位，三次验证符均正确。表中两数分别为认证器和服务器的计数器值。
+
+\par\begingroup\small\centering
+\tabletitle{dual506}{连续三次认证时双方的计数器}
+\begin{tabular}{@{}lrrrl@{}}\toprule
+操作 & 操作前 & 响应计数 & 操作后 & 验证结果\\\midrule
+注册 & --- & 0 & 0/0 & 登记成功\\
+第一次认证 & 0/0 & 1 & 1/1 & 距离 150，接受\\
+第二次认证 & 1/1 & 2 & 2/1 & 距离 151，拒绝\\
+第三次认证 & 2/1 & 3 & 3/3 & 距离 149，接受\\\bottomrule
+\end{tabular}\par\endgroup
+
+第二次认证的汉明距离超过阈值，服务器计数器仍为 1。第三次认证时，验证符正确、计数器值增至 3 且汉明距离在阈值内，服务器接受响应。
+
+\par\endgroup
+
+\clearpage\section{FIDO 三方组合认证协议}
+\sub{各端的接口与职责}\label{sec:6.1}
+客户端根据服务器挑战构造命令，认证标签覆盖一次性公钥和站点的特征加密公钥等全部命令字段。认证器核验标签后处理凭据。客户端再将盲化后的特征加密，连同认证器提供的凭据信息提交给服务器。
+
+\begingroup\small\centering
+\tabletitle{dual525}{认证标签与验证符的用途}
+\begin{tabular}{@{}lll@{}}\toprule
+比较项 & 认证标签 & 验证符\\\midrule
+适用阶段 & 注册、认证 & 认证\\
+生成方与验证方 & 客户端生成，认证器验证 & 认证器生成，服务器验证\\
+密钥来源 & 绑定密钥派生的子密钥 & 凭据公钥封装得到的共享密钥\\
+验证通过后的操作 & 执行命令 & 核验特征密文并比对样本\\\bottomrule
+\end{tabular}\par\endgroup
+
+\textbf{选择凭据和账户}\quad 设备端和服务器端分别核对请求中的站点、模式和操作类型。注册时选择空闲位置和未登记的账户，认证时选择已配对的凭据和账户。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.24}
+\tabletitle{dual540}{三方的本地接口与职责}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+参与方 & 本地接口 & 触发条件与职责\\\midrule
+认证器 & \code{device_start()} & 检查设备状态并确认用户在场。将站点摘要和操作类型记入本轮句柄。\\
+ & \code{device_step()} & 首次处理绑定请求。第二次核对命令与句柄中的站点和操作，核验标签并处理凭据。\\
+ & \code{device_finish()} & 清除本轮绑定状态并释放设备句柄。\\
+ & \code{device_finish_ex()} & 可替代上一接口，另报告设备状态是否变化。\\[3pt]
+客户端 & \code{client_respond()} & 根据挑战完成绑定、构造命令，通过回调与认证器交互并组装完整响应。\\[3pt]
+服务器 & \code{server_start()} & 按账户和操作创建会话，生成挑战。\\
+ & \code{server_finish()} & 验证完整响应或取消等待，释放会话句柄。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\vspace{4pt}第~\ref{splitapi} 节列出这些函数的声明。第~\ref{ipcdemo} 节给出三个进程的启动命令。
+
+\newtopic{三端启动与结果通知}\label{control}\label{sec:6.2}
+\code{examples/roles_ipc.c} 用四条控制消息协调三端。图~\ref{fig:combo} 中的虚线对应这些消息，协议消息的收发顺序见图~\ref{fig:splitseq}。
+
+\begin{center}
+\begin{tikzpicture}[flow,x=5.8cm,y=1cm]
+\participants{10.72}
+\sendctl{1}{0}{1.44}{\code{START}\quad 请求操作}
+\stepbox{0}{2.20}{核对请求，确认用户在场}
+\sendctl{0}{1}{3.24}{\code{READY}\quad 设备就绪}
+\sendctl{1}{2}{4.24}{\code{OPEN}\quad 请求挑战}
+\stepbox{2}{5.02}{核对请求，选择账户}
+\node[action,minimum width=147mm,minimum height=11mm] at (1,-6.51)
+  {交换挑战、绑定请求与应答、命令和响应\qquad 见图~\ref{fig:splitseq}};
+\stepbox{0}{8.08}{本次操作已结束}
+\stepbox{2}{8.08}{验证完整响应}
+\sendctl{2}{1}{9.35}{\code{RESULT}\quad 返回结果}
+\stepbox{1}{10.27}{向用户显示结果}
+\end{tikzpicture}
+\figtitle{combo}{三进程示例中的控制消息与结果通知}
+\end{center}
+
+\textbf{启动}\quad 设备应用收到 \code{START} 后，先用 \code{request_ok()} 核对站点、模式和操作类型，再调用 \code{device_start()} 确认用户在场。客户端收到 \code{READY} 后，把相同的三个字段发给服务器。服务器应用检查 \code{OPEN} 后才发起挑战。
+
+\textbf{设备响应}\quad 认证器生成响应时已更新凭据或计数。示例在发送前调用 \code{device_finish(op)}，状态只保存在内存中。跨重启使用时，先按第~\ref{statechanges} 节保存快照。
+
+\textbf{结果通知}\quad 服务器验证客户端提交的完整响应，用 \code{RESULT} 通知客户端是否接受。客户端没有收到回执时，将本轮结果标为未知，按第~\ref{callerrors} 节处理。
+
+\newtopic{消息流与接口调用}\label{roleflow}
+认证器和服务器分别用 \code{DeviceOp}、\code{ServerOp} 保存本轮状态。图~\ref{fig:splitseq} 从服务器创建会话开始，列出各端在收发消息时调用的接口。
+\begin{center}
+\begin{tikzpicture}[flow,x=5.8cm,y=1cm]
+\participants{12.70}
+\stepbox{0}{1.36}{等待绑定请求}
+\stepbox{2}{1.36}{\code{server_start()}}
+\sendmsg{2}{1}{2.37}{挑战消息}
+\stepbox{1}{3.05}{\code{client_respond()}}
+\sendmsg{1}{0}{4.08}{绑定请求}
+\stepbox{0}{4.73}{\code{device_step()}}
+\sendmsg{0}{1}{5.78}{绑定应答}
+\stepbox{1}{6.43}{构造命令，生成认证标签}
+\sendmsg{1}{0}{7.48}{命令、认证标签}
+\stepbox{0}{8.39}{\code{device_step()}\\[3pt]\code{device_finish()}}
+\sendmsg{0}{1}{9.71}{认证器响应}
+\stepbox{1}{10.42}{组装完整响应并返回}
+\sendmsg{1}{2}{11.51}{完整响应}
+\stepbox{2}{12.22}{\code{server_finish()}}
+\end{tikzpicture}
+\figtitle{splitseq}{注册与认证中的接口调用和消息传递}
+\end{center}
+
+\textbf{设备回调}\quad \code{client_respond()} 通过两次回调联系认证器。示例中的 \code{exchange()} 第一次传递绑定请求与应答，第二次传递带认证标签的命令与认证器的响应。认证器两次调用 \code{device_step()}，共用一个设备句柄。
+
+\textbf{提交响应}\quad 第二次回调返回后，\code{client_respond()} 将完整响应写入输出缓冲区，客户端按返回的有效长度将其发给服务器。
+
+\textbf{服务器验证}\quad \code{server_finish()} 返回 \code{FIDO_OK} 时，服务器已接受本轮操作。应用保存账户更新后再发送成功回执。
+
+\clearpage
+{\large\bfseries 命令消息的编码与认证标签\par}
+客户端将站点、账户和挑战等信息写入命令，再对完整命令计算认证标签。认证器先核对站点和操作类型与本轮句柄是否一致，再验证标签并处理凭据。
+
+表~\ref{tab:dual575} 采用 ML-KEM-1024。偏移量从 0 开始，斜线前后分别对应注册和认证，偏移量与长度均以字节为单位。
+
+\begingroup\small\centering
+\tabletitle{dual575}{命令消息的字段及偏移量}
+\begin{tabular}{@{}rll l@{}}\toprule
+偏移量 & 字段 & 长度 & 取值或来源\\\midrule
+0 & 版本、操作、模式、在场标志 & 各 1 & 版本为 1，双因子模式为 1\\
+4 & 服务器标识符摘要 & 32 & 客户端与本地站点核对后使用\\
+36 & 用户标识符 & 32 & 服务器分配的账户标识\\
+68 & 随机挑战 & 32 & 服务器为本次会话生成\\
+100 & 令牌绑定状态 & 32 & 应用程序提供\\
+--- / 132 & 凭据封装密文 & 1568 & 仅认证阶段使用\\
+132 / 1700 & 随机数 & 32 & 注册时全零，认证时由服务器生成\\
+164 / 1732 & 一次性公钥 & 1568 & 客户端每次生成\\
+1732 / 3300 & 特征加密公钥 & 1568 & 创建双因子站点时生成\\\bottomrule
+\end{tabular}\par\endgroup
+
+\textbf{长度核对}\quad 注册命令为 3300 字节，认证命令另含 1568 字节凭据封装密文，共 4868 字节。加上 32 字节认证标签后，两条消息分别为 3332、4900 字节。
+
+\textbf{两个公钥的用途}\quad 客户端为本轮交互生成一次性密钥对。认证器使用一次性公钥保护返回给客户端的盲化因子。站点公钥随挑战消息传送，客户端用它加密盲化后的参考特征或认证样本。
+
+\textbf{从命令到完整响应}\quad 认证器执行命令后，将凭据数据和盲化因子密文返回客户端。客户端恢复盲化因子并处理特征，将特征密文加入完整响应。服务器收到后核对本轮会话。
+
+\begingroup\small\centering
+\tabletitle{featureframes}{双因子认证中各条消息包含的数据}
+\begin{tabularx}{.98\linewidth}{@{}llXX@{}}\toprule
+消息 & 方向 & 注册 & 认证\\\midrule
+挑战 & S 至 C & 随机数字段全零，附站点公钥。 & 含本次随机数，附站点公钥。\\
+命令 & C 至 T & 命令含一次性公钥和站点公钥。 & 命令另含凭据封装密文。\\
+认证器响应 & T 至 C & 返回新凭据公钥与盲化因子密文。 & 返回验证符与盲化因子密文。\\
+完整响应 & C 至 S & 服务器登记公钥与参考特征密文。 & 服务器核验验证符并比对特征。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\newtopic{三方注册流程}\label{regflow}
+客户端传入 64 字节参考特征。设备应用选择空闲凭据位置，服务器选择待登记账户。启动操作时，三端将 \code{enroll} 设为 \code{true}。
+
+\begingroup\small\centering
+\tabletitle{dual625}{三方各自的注册完成条件}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+参与方 & 完成条件 & 此时的本地状态或操作\\\midrule
+认证器 & 成功生成本地响应 & 已写入凭据及盲化因子，准备返回响应。\\
+服务器 & 完整注册响应验证通过 & 已登记公钥与参考特征密文，认证计数为 0。\\
+客户端 & 收到服务器的注册结果 & 按回执向用户显示成功或失败。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+客户端收到认证器的响应后，才用盲化因子处理参考特征并生成密文。若此时加密失败，设备已写入凭据，服务器尚未登记。若仅回执丢失，服务器可能已经登记。恢复步骤见第~\ref{recovery} 节。
+
+\sub{三方认证流程}\label{authflow}
+客户端传入当前 PIN 和 64 字节待验证样本。设备应用选择已注册的凭据。用户确认在场后，服务器生成挑战、凭据封装密文和本次认证的随机数，并附上站点公钥。
+
+\textbf{本地授权}\quad 客户端将凭据封装密文、随机数、一次性公钥和站点公钥写入命令后生成标签。认证器核验标签和凭据，解封装后用递增的计数构造认证数据并生成验证符。
+
+\textbf{提交样本}\quad 客户端从认证器的响应中恢复盲化因子，盲化当前样本，将服务器随机数和盲化样本一并加密，连同验证符提交服务器。
+
+\textbf{服务器决定}\quad 服务器核验响应并核对随机数，将解密得到的盲化样本与盲化参考特征比对。汉明距离不超过站点阈值且其余检查均通过时，服务器才更新账户计数并接受认证。参考特征保持不变。
+
+\newtopic{状态更新与保存}\label{statechanges}
+同一台设备上的所有凭据共用授权尝试次数。认证器和服务器分别为每份凭据维护认证计数器。表~\ref{tab:dual669} 列出本轮操作导致的内存变化。
+
+\begingroup\small\centering
+\tabletitle{dual669}{设备和账户的状态更新时机}
+\begin{tabularx}{.98\linewidth}{@{}lXX@{}}\toprule
+状态 & 更新时机 & 后续操作失败时的处理\\\midrule
+授权尝试次数 & 受理绑定请求时加一，认证标签验证成功时清零。 & 保留最新值。此后即使未生成本地响应，也不撤销清零操作。\\[4pt]
+设备凭据 & 认证器成功生成注册响应时写入凭据及盲化因子。 & 保留本地记录，核实服务器登记情况后再处理。\\[4pt]
+账户登记记录 & 服务器接受注册，登记凭据公钥与参考特征密文，初始计数为 0。 & 验证失败时账户保持原状。登记成功后，回执丢失不影响记录。\\[4pt]
+设备认证计数 & 认证器成功生成认证响应时递增。 & 即使响应丢失或服务器拒绝认证，也保留新计数。\\[4pt]
+服务器认证计数 & 验证通过后写入响应中的计数。 & 未收到有效响应时维持原值。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{示例}\quad 假设设备此前有两次未成功的授权尝试，双方的认证计数均为 7。本次绑定请求获受理后，尝试次数增至 3，认证标签通过核验后清零。认证器生成计数为 8 的响应，随后服务器因特征距离超过阈值而拒绝认证。此时设备尝试次数为 0，设备认证计数为 8，服务器认证计数仍为 7。
+
+\textbf{持久化顺序}\quad 需要跨重启保留状态时，设备端以 \code{device_finish_ex(op, &changed)} 结束操作。只要 \code{changed} 为真，无论操作成功或中断，设备都先保存快照。有响应时，写入成功后再发送。服务器在 \code{server_finish()} 接受响应后保存账户，再发回成功结果。
+
+\textbf{写入失败}\quad 保留本端最新状态，修复存储故障后重试写入。设备及独立账户的快照见第~\ref{sec:8.6} 节，多凭据设备与共享站点见第~\ref{sec:7.7} 节。
+
+\newtopic{异常处理与返回值}\label{callerrors}
+先查认证器是否已生成响应，再查服务器是否已接受响应，最后查客户端是否收到回执。例如，注册回执丢失时，服务器可能已经登记凭据。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.26}
+\tabletitle{dual684}{分角色调用的中断处理}
+\begin{tabularx}{.98\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}XX@{}}\toprule
+中断位置 & 当前状态 & 处理方法\\\midrule
+设备拒绝启动 & 用户取消返回 \code{FIDO_PRESENCE}，已锁定返回 \code{FIDO_LOCKED}。 & 不开启服务器会话。设备已锁定时停止重试。\\[4pt]
+服务器启动失败 & 设备已就绪，尚未开始绑定。 & 通知设备结束本轮操作。\\[4pt]
+绑定请求未受理 & PIN 格式不符或请求未送达，尝试次数不变。 & 结束设备操作，取消仍在等待的服务器会话。\\[4pt]
+绑定应答中断或认证标签未通过 & 设备已受理请求，尝试次数加一。 & 保存设备状态，另开会话绑定。\\[4pt]
+授权通过但凭据不符 & 尝试次数已清零，未生成认证响应。 & 若尝试次数发生变化，保存设备。核对账户和凭据位置。\\[4pt]
+特征加密失败或响应未送达 & 设备已写入凭据或递增计数，服务器尚未更新。 & 保存设备状态，取消待处理会话。\\[4pt]
+服务器明确拒绝 & 验证符或特征比对未通过时，账户计数保持不变。 & 保存设备状态，提示用户失败。\\[4pt]
+客户端未收到回执 & 服务器可能已完成登记或更新计数。 & 提示结果未知，核对账户。保留设备记录。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{结束与取消}\quad 每个成功创建的句柄只结束一次。若服务器仍在等待完整响应，应用可调用 \code{server_finish(srv, NULL)} 取消会话。设备端可用 \code{device_finish()} 或 \code{device_finish_ex()} 结束操作，需要判断设备状态变化时使用后者。两个设备接口均以 \code{FIDO_OK} 表示已生成本地响应，提前取消则返回 \code{FIDO_DENIED}。
+
+\textbf{注册恢复}\quad 结果未知时保留凭据并查询账户。确认服务器未登记后，可改用空闲位置，或按第~\ref{reconcile} 节核对标识、获准清理并复用原位。状态码见第~\ref{status} 节。
+
+\addtocontents{toc}{\protect\columnbreak}
+\clearpage\section{软件工程结构与源码说明}
+\sub{工程目录结构}\label{sec:7.1}
+交付根目录包含验收脚本 \code{验收.sh} 及技术文档、性能评估和源码三个目录。
+
+\begin{center}
+\begin{tikzpicture}[flow,folder/.style={action,minimum width=32mm,minimum height=8mm,inner sep=2pt}]
+\node[rolebox,minimum height=8.5mm] (root) at (0,0){交付根目录};
+\node[folder] (code) at (0,-1.45){\textbf{源码}};
+\node[folder] (a) at (-5.85,-1.45){技术文档};
+\node[folder] (b) at (5.85,-1.45){性能评估};
+\draw[connector] (root.south)--(0,-.73) -| (a.north);
+\draw[connector] (0,-.73)-|(b.north);
+\draw[connector] (0,-.73)--(code.north);
+\foreach \x/\n/\t in {-5.85/f/include/,-1.95/g/src/,1.95/h/examples/,5.85/i/tests/}{
+  \node[folder] (\n) at (\x,-2.90){\texttt{\t}};
+  \draw[connector] (0,-2.175)-|(\n.north);}
+\draw[connector] (code.south)--(0,-2.175);
+\foreach \x/\t in {-5.85/internal/,-1.95/pake/,1.95/vendor/}{
+  \node[folder] (q) at (\x,-4.35){\texttt{\t}};
+  \draw[connector] (-1.95,-3.625)-|(q.north);}
+\draw[connector] (g.south)--(-1.95,-3.625);
+\end{tikzpicture}
+\figtitle{tree}{交付目录与主要源码目录}
+\end{center}
+
+以下路径均相对于“源码”目录。应用程序包含公开头文件 \code{fido.h} 即可调用认证库。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.17}\tabletitle{718}{源码目录及主要文件}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+目录 & 主要文件或子目录 & 查阅内容\\\midrule
+\code{include/} & \code{fido.h} & 注册、认证、状态管理与分角色调用。\\
+ & \code{biometric.h} & 将二值特征按位写入数组，计算汉明距离。\\
+\code{src/} & \code{roles.c}、\code{fido.c} & 分角色接口、初始化与对象管理。\\
+ & \code{ctap.c}、\code{webauthn.c} & 本地授权、站点与账户管理及凭据处理。\\
+ & \code{provision.c}、\code{wire.c}、\code{state.c} & 首次配置、消息编解码和快照读写。\\
+ & \code{internal/}、\code{pake/}、\code{vendor/} & 内部声明、TEMPO 实现和离线依赖。\\
+\code{examples/} & \code{roles_ipc.c}、\code{profiles.py} & 三端消息收发与参数选择。\\
+ & \code{roles_app.c}、\code{roles_store.h} & 三进程注册、保存快照和重启认证。\\
+ & \code{single.c}、\code{restore.c}、\code{dual.c} & 本地测试与状态恢复（附录~\ref{auxiliary}）。\\
+ & \code{recover.c} & 注册中断、状态核对与原位重试。\\
+\code{tests/} & \code{test_*.c}、\code{test_*.sh}、\code{test_*.py} & 功能、构建、三进程与工具测试。\\
+ & \code{benchmark/} & 性能测量与数据复核。\\
+\code{tools/} & \code{single.py}、\code{report.c}、\code{templates/} & 两种模式的统计程序和报告模板。\\
+\code{results/} & \code{single/}、\code{dual/}、\code{*.csv}、\code{*.meta} & 两套实测记录与对照数据。\\
+\code{data/} & \code{README.md}、校验清单 & 配套数据的格式和复现条件。\\
+\code{build/} & 构建时自动生成 & 静态库、示例、测试程序和复测结果。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\newtopic{核心数据结构及其关系}\label{sec:7.2}
+\code{Device} 表示认证器，包含授权记录和一项或多项凭据记录。每个 \code{Server} 对象对应一个服务器账户。同一站点的多个账户共用一个 \code{FidoSite}。
+
+\begin{center}
+\begin{tikzpicture}[flow,object/.style={itemframe,minimum width=41mm,minimum height=12.5mm}]
+\foreach \x/\title in {-5.75/认证器 T,0/客户端 C,5.75/服务器 S}{
+  \node[rolebox,minimum width=41mm,minimum height=8.5mm] at (\x,0){\title};}
+\node[object] (dev) at (-5.75,-1.44){\code{Device}\\[1pt]设备和凭据};
+\node[object] (ctx) at (0,-1.44){\code{client_respond()}\\[1pt]处理挑战};
+\node[object] (srv) at (5.75,-1.44){\code{Server}\\[1pt]账户和站点引用};
+\node[object] (t) at (-5.75,-3.74){\code{DeviceOp}\\[1pt]设备操作句柄};
+\node[object] (c) at (0,-3.74){\code{ClientOp}\\[1pt]库内临时状态};
+\node[object] (s) at (5.75,-3.74){\code{ServerOp}\\[1pt]服务器会话句柄};
+\draw[direction] (t.north)--node[right=2pt]{引用}(dev.south);
+\draw[direction] (ctx.south)--node[right=2pt]{创建并清除}(c.north);
+\draw[direction] (s.north)--node[right=2pt]{关联}(srv.south);
+\foreach \x in {-5.75,0,5.75}
+ \draw[wirepath] (\x,-4.37)--(\x,-5.25);
+\draw[draw=protocol,line width=.72pt,<->] (-5.75,-5.17)--node[fill=white,inner xsep=5pt]{绑定与命令}(-.10,-5.17);
+\draw[draw=protocol,line width=.72pt,<->] (.10,-5.17)--node[fill=white,inner xsep=5pt]{挑战与响应}(5.75,-5.17);
+\end{tikzpicture}
+\figtitle{objects}{各端的对象、操作句柄与消息传递}
+\end{center}
+
+\begingroup\small\centering
+\tabletitle{761}{主要数据结构及其定义文件}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+类型 & 定义文件（\code{src/internal/}） & 主要成员及用途\\\midrule
+\code{Device} & \code{core.h} & 包含授权记录、凭据、配置密钥和回调指针。\\
+\code{Token} & \code{ctap.h} & 保存 PIN 哈希值、设备标识、尝试次数和本次绑定状态。\\
+\code{Authenticator} & \code{webauthn.h} & 保存服务器标识符摘要、用户标识符、凭据标识符、私钥、盲化因子和计数。\\
+\code{FidoSite} & \code{webauthn.h} & 保存服务器标识符摘要、模式及双因子所用的密钥对和阈值。\\
+\code{Server} & \code{webauthn.h} & 引用站点配置，保存账户凭据公钥、参考特征密文和计数。\\
+\code{Session} & \code{webauthn.h} & 关联账户、挑战、令牌绑定值与待验证标志。\\
+\code{Challenge} & \code{webauthn.h} & 保存服务器标识符摘要、用户标识符、挑战、随机数和认证时的密文。\\
+\code{Response} & \code{webauthn.h} & 保存标识符、认证数据、客户端消息、注册公钥或验证符及特征密文。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\vspace{4pt}\textbf{对象的生命周期}\quad 认证结束后，保留 \code{Device} 和 \code{Server}。下一次认证重新创建 \code{DeviceOp} 和 \code{ServerOp}。库在 \code{client_respond()} 返回前清除 \code{ClientOp}。
+
+\clearpage
+\phantomsection\label{roledetails}\textbf{分角色调用中的操作句柄与消息缓冲区}
+
+操作句柄的类型声明见 \code{include/fido.h}，成员定义见 \code{src/roles.c}。每次启动操作时，应用通过输出参数取得句柄，后续调用沿用该句柄。
+
+\begingroup\small\centering
+\tabletitle{roledata}{分角色接口涉及的数据结构及其有效期}
+\begin{tabularx}{.98\linewidth}{@{}lXX@{}}\toprule
+类型 & 保存的内容 & 使用范围\\\midrule
+\code{ServerOp} & 本轮 \code{Session}，含账户引用、挑战和连接状态等。 & \code{server_start()} 创建，\code{server_finish()} 验证或取消后释放。\\[3pt]
+\code{DeviceOp} & 设备引用、站点摘要、操作类型、初始尝试次数与当前阶段。 & 跨两轮交互保留。由 \code{device_finish()} 或 \code{device_finish_ex()} 释放一次。\\[3pt]
+\code{ClientOp} & 客户端绑定状态、设备回调和上下文、操作类型。 & 库内局部变量，用毕清除。\\[3pt]
+\code{FidoFrame} & 有效长度 \code{len} 和 8192 字节缓冲区 \code{data}。 & 只传递 \code{data} 的前 \code{len} 个字节，句柄与指针均留在本端。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{认证器的状态转换}\quad \code{device_start()} 成功后，设备进入 \code{WAIT_BIND}。设备每次处理一轮操作。切换凭据位置前，先结束当前操作。
+
+\begingroup\small\centering
+\tabletitle{rolephase}{同一设备句柄上的两次 device\_step() 调用}
+\begin{tabularx}{.98\linewidth}{@{}lXl@{}}\toprule
+当前阶段 & 输入与处理 & 成功后的阶段\\\midrule
+\code{WAIT_BIND} & 接收绑定请求，调用 \code{bind_token()} 建立本地绑定状态，返回应答。 & \code{WAIT_COMMAND}\\[3pt]
+\code{WAIT_COMMAND} & 核对命令格式与站点，调用 \code{validate()} 验证标签，再由 \code{token_reply()} 生成响应并更新本地记录。 & \code{REPLIED}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+进入消息处理阶段后，消息校验、绑定或命令执行失败会使操作停在 \code{ABORTED}。与 \code{REPLIED} 一样，此时只需结束本轮句柄。下一轮从 \code{device_start()} 开始。
+
+\textbf{跨进程传递}\quad 应用通过受保护的连接收发消息和结果通知，按会话区分请求。发送时取 \code{FidoFrame.data} 的前 \code{len} 字节。接收时先校验长度，再写入本端缓冲区。输入和输出使用不同的缓冲区。
+
+\newtopic{协议消息长度与通信量}\label{sec:7.3}
+\code{src/wire.c} 编解码挑战与完整响应，\code{src/roles.c} 组织两次设备调用。表~\ref{tab:780} 按 ML-KEM-1024 统计各条消息的长度。首次配置另计。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.17}\tabletitle{780}{注册与认证的消息长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}llrrX@{}}\toprule
+序号 & 方向 & 注册 & 认证 & 消息内容\\\midrule
+1 & S 至 C & 1698 & 3266 & 挑战、可选封装密文、随机数字段及站点公钥。\\
+2 & C 至 T & 1312 & 1312 & TEMPO 绑定请求。\\
+3 & T 至 C & 1152 & 1152 & TEMPO 绑定应答。\\
+4 & C 至 T & 3332 & 4900 & 命令及其 32 字节认证标签。\\
+5 & T 至 C & 3306 & 1770 & 凭据响应和 1632 字节盲化因子密文。\\
+6 & C 至 S & 3443 & 1907 & 171 字节公共字段、公钥或验证符及 1704 字节特征密文。\\\midrule
+合计 & & 14243 & 14307 & 各条消息长度之和。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+挑战消息在模式、操作、站点摘要和用户标识符后依次写入挑战、封装密文（仅认证）、32 字节随机数字段（注册时全零）和站点公钥。完整响应的公共字段含模式、两个标识符、认证数据和客户端消息。
+
+\textbf{三进程示例}\quad \code{roles_ipc.c} 对每条消息另加 1 字节类型和 2 字节长度。含控制消息在内，共 10 条。\code{START} 和 \code{OPEN} 各含 1 字节操作、1 字节模式及 11 字节站点名。\code{READY} 为空，\code{RESULT} 占 1 字节。成功时每轮另计 $30+2\times13+1=57$ 字节，注册和认证分别传递 14300 和 14364 字节。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.17}\tabletitle{794}{各方向的消息长度与性能评估中的逻辑通信量（字节）}
+\begin{tabularx}{.98\linewidth}{@{}lrrrrX@{}}\toprule
+方向 & 注册长度 & 认证长度 & 注册逻辑量 & 认证逻辑量 & 消息组成\\\midrule
+S 至 C & 1698 & 3266 & 130 & 1698 & 挑战消息\\
+C 至 T & 4644 & 6212 & 4644 & 6212 & 绑定请求和命令\\
+T 至 C & 4458 & 2922 & 4458 & 2922 & 绑定应答和设备响应\\
+C 至 S & 3443 & 1907 & 3443 & 1907 & 完整响应\\\midrule
+合计 & 14243 & 14307 & 12675 & 12739 & 四个方向之和\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{统计口径}\quad \code{tests/benchmark/single.c} 的 \code{profile()} 按各条消息的 \code{len} 求和。双因子的逻辑通信量扣除挑战消息末尾的 1568 字节站点公钥。命令中的站点公钥仍计入。
+
+公钥、密文长度记作 $P$、$Q$。注册、认证的消息总长度分别为 $3267+5P+2Q$ 和 $3331+3P+4Q$ 字节。测试工具的传输回调统计见附录~\ref{auxiliary}。
+
+\newtopic{设备与账户状态的持久化}\label{sec:7.4}
+本节以单凭据设备和独立账户为例。应用分别保存设备和账户的加密快照。多凭据设备与共享站点见第~\ref{sec:7.7} 节。
+
+\begingroup\small\centering
+\tabletitle{810}{各阶段可保存的快照与重启后的操作}
+\begin{tabularx}{.98\linewidth}{@{}lllX@{}}\toprule
+当前状态 & 设备快照 & 账户快照 & 恢复后的操作\\\midrule
+设备未配置 & 不可保存 & 无 & 先完成首次配置。\\
+已配置，双方未登记 & 保存 & 无 & 加载设备，创建账户并注册。\\
+设备已写入，结果未知 & 保存 & 由服务器核实 & 保留本地凭据，核对账户。\\
+双方已登记 & 保存 & 保存 & 核对凭据标识后认证。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+对象空闲后，各端分别保存最新状态，独立维护密钥和版本。账户未登记时，\code{server_save()} 返回 \code{FIDO_STATE}。此时仍可保存已配置的设备。中断处理见第~\ref{recovery} 节。
+
+\sub{快照格式与存储空间}\label{sec:7.5}
+凭据含 64 字节盲化因子，账户存储参考特征密文。恢复时两者须来自同一次注册。
+
+\begingroup\small\centering
+\tabletitle{823}{ML-KEM-1024 下的凭据和快照长度（字节）}
+\begin{tabularx}{.98\linewidth}{@{}lrrrX@{}}\toprule
+对象 & 凭据字段 & 快照明文 & 加密快照 & 快照额外保留的内容\\\midrule
+设备 & 3336 & 3403 & 3443 & 设备标识、PIN 哈希值和授权状态。\\
+账户 & 3344 & 8116 & 8156 & 服务器标识符摘要、服务器密钥字段和站点配置。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\code{src/state.c} 按固定长度写入字段。沿用第~\ref{sec:3.4} 节的符号，设备快照明文长 $160+K+64+8+3$ 字节，账户快照明文长 $96+2P+K+(Q+136)+8+4$ 字节。
+
+每份快照含 24 字节随机数和 16 字节认证标签。格式、角色、参数组和外部版本号组成 16 字节附加认证数据，不占用快照缓冲区。实际分配长度应通过第~\ref{sec:8.6} 节的大小查询函数取得。
+
+\sub{恢复条件}\label{sec:7.6}
+加载时沿用原参数组、站点标识、认证模式和阈值。为新设备提供在场回调，重新建立通信通道。
+
+恢复后认证须建立新会话并重新绑定。快照读写与错误处理见第~\ref{sec:8.6} 节。
+
+\newtopic{多凭据设备与共享站点的快照}\label{sec:7.7}
+设备有多个凭据位置时，调用 \code{device_save()} 一次即可保存全部记录。同一站点的服务器状态分为站点快照和各账户的快照。以第~\ref{sec:2.5} 节的两个账户为例，应用保存一份设备快照、一份站点快照和两份账户快照。
+
+\begingroup\small\centering
+\tabletitle{shared}{多凭据设备和共享站点的快照长度（字节）}
+\begin{tabularx}{.99\linewidth}{@{}lXlr@{}}\toprule
+对象 & 长度查询 & 通用长度 & ML-KEM-1024\\\midrule
+设备（首项） & \code{device_blob_size()} & $K+275$ & 3443\\
+每增加一项 & 计入设备总长度 & $K+170$ & 3338\\
+站点 & \code{site_blob_size()} & $P+K+75$ & 4811\\
+每个账户 & \code{account_blob_size()} & $P+Q+280$ & 3416\\\bottomrule
+\end{tabularx}\par\endgroup
+
+保存前用 \code{device_records_size(d)} 查询整台设备的快照长度。默认参数下，两个位置共占 6781 字节。恢复时将原快照的实际长度传给 \code{device_load()}。恢复后的设备默认选中 0 号位置，认证前应按账户重新选择。
+
+\textbf{共享站点的保存与恢复}\quad 用 \code{site_save()} 保存一份站点快照，用 \code{account_save()} 分别写入各账户的快照。每份快照单独管理存储密钥和版本号。调用参数和返回值见第~\ref{sec:8.9} 节。
+
+先按保存时的服务器标识符、模式和阈值调用 \code{site_restore()}。成功取得站点后，为每个账户调用 \code{account_new(site)}，再用 \code{account_load()} 加载快照。独立账户见第~\ref{sec:8.6} 节。
+
+\textbf{恢复账户 B}\quad 认证器用 \code{device_select(d, 1)} 选中凭据。服务器恢复站点后，用账户 B 的密钥、版本号和快照调用下例。
+
+\begin{sig}
+Server *restore_account(FidoSite *site, const uint8_t key[32],
+                        uint64_t version, const uint8_t *in, size_t n) {
+    Server *account = account_new(site);
+    if (!account) return NULL;
+    if (account_load(account, key, version, in, n) != FIDO_OK) {
+        server_free(account);
+        return NULL;
+    }
+    return account;
+}
+\end{sig}
+
+成功时用返回的账户调用 \code{server_start()}，用完后调用 \code{server_free()}。返回 \code{NULL} 时先核对站点和快照。
+
+账户 B 认证成功后，保存整台设备和账户 B 的快照。站点和账户 A 保持不变。
+
+\clearpage\section{分角色接口参考}
+\sub{三方接入索引}\label{sec:8.1}
+编译时把 \code{include/} 加入头文件搜索路径，在源文件中包含 \code{fido.h}。本地特征编码和距离计算另用 \code{biometric.h}。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.03}\tabletitle{847}{分角色接入所需的接口}
+\begin{tabularx}{.99\linewidth}{@{}lXl@{}}\toprule
+用途 & 本端调用 & 参见\\\midrule
+初始化与参数组 & \code{fido_init()}、\code{fido_credential_profile()} & \ref{sec:8.2}\\
+发行与创建 & \code{device_issue()}、\code{device_new()}、\code{server_new()} & \ref{sec:8.2}\\
+释放对象 & \code{device_free()}、\code{server_free()} & \ref{sec:8.2}\\
+首次配置 & \code{setup_client_*()}、\code{setup_device_*()} & \ref{sec:8.3}\\
+设备分步操作 & \code{device_start()}、\code{device_step()} & \ref{splitapi}\\
+设备结束与变化标志 & \code{device_finish()} 或 \code{device_finish_ex()} & \ref{splitapi}\\
+服务器会话 & \code{server_start()}、\code{server_finish()} & \ref{splitapi}\\
+客户端与回调 & \code{client_respond()}、\code{DeviceCall}、\code{Presence} & \ref{splitapi}、\ref{sec:8.5}\\
+独立快照长度 & \code{device_blob_size()}、\code{server_blob_size()} & \ref{sec:8.6}\\
+设备保存与加载 & \code{device_save()}、\code{device_load()} & \ref{sec:8.6}\\
+独立账户读写 & \code{server_save()}、\code{server_load()} & \ref{sec:8.6}\\
+共享站点与账户 & \code{site_new()}、\code{account_new()}、\code{site_free()} & \ref{sec:8.9}\\
+共享快照长度 & \code{site_blob_size()}、\code{account_blob_size()} & \ref{sec:8.9}\\
+共享站点读写 & \code{site_save()}、\code{site_restore()} & \ref{sec:8.9}\\
+共享账户读写 & \code{account_save()}、\code{account_load()} & \ref{sec:8.9}\\
+凭据选择与总长度 & \code{device_select()}、\code{device_records_size()} & \ref{sec:8.9}\\
+凭据位置与清理 & \code{device_slot_count()}、\code{device_clear_record()} & \ref{reconcile}\\
+登记状态核对 & \code{device_record_info()}、\code{server_record_info()} & \ref{reconcile}\\
+特征编码与比对 & \code{bio_set()}、\code{bio_distance()} & \ref{bioapi}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\vspace{3pt}三端启动后各调用一次 \code{fido_init()}，再根据已有记录选择操作。完整示例见第~\ref{appguide} 节。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.10}\tabletitle{866}{独立账户和单凭据设备的调用顺序}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+使用场景 & 下一步操作\\\midrule
+首次使用 & 设备与客户端完成首次配置，服务器创建账户，三端协作注册。\\
+已配置，双方均未登记 & 重启后先加载设备快照，再创建账户并注册。\\
+设备有凭据，结果未知 & 保留设备最新状态，按第~\ref{reconcile} 节核对登记结果。\\
+双方已登记 & 重启后各端加载最新快照，核对凭据，以 \code{enroll=false} 认证。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\newtopic{初始化与对象管理}\label{sec:8.2}\begingroup\setlength{\parskip}{4pt}
+\textbf{初始化认证库}\quad 每个进程在创建对象前调用一次 \code{fido_init()}。成功返回 \code{FIDO_OK}，初始化失败返回 \code{FIDO_INIT}，此时停止本进程的认证操作。
+\begin{sig}
+FidoStatus fido_init(void);
+unsigned fido_credential_profile(void);
+\end{sig}
+\code{fido_credential_profile()} 返回所链接库的凭据参数组（512、768 或 1024）。三端须使用相同参数组。首次配置和绑定固定使用 ML-KEM-768。
+
+\textbf{发行或恢复认证器}
+\begin{sig}
+Device *device_issue(Presence check, void *ctx,
+                     uint8_t fingerprint[32]);
+Device *device_new(Presence check, void *ctx);
+\end{sig}
+\code{check} 是必填的在场确认回调。设备保存回调指针和应用提供的上下文 \code{ctx}，每次调用回调时将 \code{ctx} 作为首个参数。无需上下文时传 \code{NULL}。
+
+\begingroup\small\centering
+\tabletitle{890}{设备创建函数的选择}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+用途 & 调用 & 成功后由应用完成的操作\\\midrule
+发行新设备 & \code{device_issue()} & 将可写数组 \code{fingerprint} 接收的 32 字节配置公钥指纹与设备一同登记，再按第~\ref{sec:8.3} 节配置。\\
+恢复已有设备 & \code{device_new()} & 向新对象加载原设备的快照。恢复时沿用本次传入的回调与上下文。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{创建独立账户}
+\begin{sig}
+Server *server_new(const char *rp, bool dual, unsigned threshold);
+\end{sig}
+\code{rp} 是以空字符结尾的非空服务器标识符。应用为三端提供字节一致的字符串。库在创建账户时计算摘要，返回后可释放原字符串。设置 \code{dual=true}，\code{threshold} 是允许的最大汉明距离，单位为位，范围为 0 至 512。示例取 150。 恢复时使用原标识符、模式和阈值。
+
+\textbf{返回值与释放}\quad 创建函数返回新对象指针。缺少必填参数、参数不合法、内存分配或密钥生成失败时返回 \code{NULL}。若创建失败，释放本次已创建且不再使用的对象。
+\begin{sig}
+void device_free(Device *d);
+void server_free(Server *s);
+\end{sig}
+同一对象上的操作串行执行。先结束相关句柄并等回调返回，再释放对象和应用持有的上下文。两个释放函数都接受 \code{NULL}。\par\endgroup
+
+\newtopic{客户端与认证器首次配置}\label{sec:8.3}
+客户端从可信登记记录读取目标设备的指纹 \code{fp}。该指纹是发行时 \code{device_issue()} 写入调用方缓冲区的配置公钥 SHA-256 摘要，取原始 32 字节。配置时核对设备发来的公钥，后续注册和认证仍使用同一份登记指纹。
+
+\begin{sig}
+FidoStatus setup_client_start(const uint8_t fp[32], const char *pin,
+                              SetupClient **client);
+FidoStatus setup_device_start(Device *d, SetupDevice **device,
+                              FidoFrame *offer);
+FidoStatus setup_client_step(SetupClient *client, const FidoFrame *in,
+                             FidoFrame *out);
+FidoStatus setup_device_step(SetupDevice *device, const FidoFrame *in,
+                             FidoFrame *out);
+FidoStatus setup_device_confirm(SetupDevice *device);
+FidoStatus setup_device_finish(SetupDevice *device);
+FidoStatus setup_client_finish(SetupClient *client,
+                               const FidoFrame *receipt);
+\end{sig}
+
+\textbf{输入与输出}\quad \code{d} 是已发行、空闲且未配置的设备。\code{pin} 是以空字符结尾的 UTF-8 字符串，至少 4 个 Unicode 标量值，最多 63 字节（不计结尾空字符）。客户端启动函数复制指纹和 PIN，返回后应用可清除原 PIN 缓冲区。
+
+两个启动函数通过 \code{client}、\code{device} 返回各自的句柄。应用提供不同的 \code{FidoFrame} 存放输入和输出。接收消息后填好 \code{in} 或 \code{receipt}，调用成功后只发送 \code{offer} 或 \code{out} 中的有效数据。
+\begingroup\small\centering\renewcommand{\arraystretch}{1.15}
+\tabletitle{setupsteps}{首次配置时的本地操作与输出}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+执行端 & 调用 & 输出与状态\\\midrule
+客户端 & \code{setup_client_start} & 检查 PIN 格式，建立本地句柄。\\
+认证器 & \code{setup_device_start} & 输出 \code{PIN_OFFER}，设备进入忙状态。\\
+客户端 & \code{setup_client_step} & 核对公钥指纹，输出 \code{PIN_KEM}。\\
+认证器 & \code{setup_device_step} & 解封装，返回 \code{PIN_PROOF}。\\
+客户端 & \code{setup_client_step} & 核验确认值，准备 \code{PIN_RECORD}，暂缓发送。\\
+认证器 & \code{setup_device_confirm} & 触发在场回调。成功后通知客户端发送记录。\\
+认证器 & \code{setup_device_step} & 核验记录，写入配置，返回 \code{PIN_RECEIPT}。\\
+认证器 & \code{setup_device_finish} & 释放句柄并报告本地写入结果。\\
+客户端 & \code{setup_client_finish} & 核验回执，释放客户端句柄。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\clearpage
+\textbf{\large 首次配置的返回值与中断处理}\par
+除取消时的 \code{receipt} 外，配置函数的指针参数均为必填。成功返回 \code{FIDO_OK}。下表按函数列出失败条件。两端各自结束已取得的句柄，每个句柄只结束一次。认证器端结束后设备恢复空闲。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.22}
+\tabletitle{setupresult}{各配置函数可能返回的错误}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+函数 & 状态码 & 含义\\\midrule
+全部配置函数 & \code{FIDO_ARGUMENT} & 必填指针为空。两个分步函数还拒绝输入与输出指向同一对象。\\[3pt]
+\code{setup_client_start} & \code{FIDO_ARGUMENT} & PIN 编码或长度不符合要求。\\
+两个启动函数 & \code{FIDO_INTERNAL} & 无法分配句柄。\\
+\code{setup_device_start} & \code{FIDO_STATE} & 设备忙、未发行或已配置。\\[3pt]
+\code{setup_client_step} & \code{FIDO_DENIED} & 消息长度、指纹、公钥或确认值校验失败，或无法生成配置消息。\\
+\code{setup_device_step} & \code{FIDO_DENIED} & 消息长度不符、解封装或密钥派生失败，或加密记录未通过验证。\\
+分步与确认函数 & \code{FIDO_STATE} & 当前阶段不能执行该操作。\\
+\code{setup_device_confirm} & \code{FIDO_PRESENCE} & 用户未确认。\\[3pt]
+\code{setup_device_finish} & \code{FIDO_DENIED} & 结束时尚未写入设备配置。\\
+\code{setup_client_finish} & \code{FIDO_DENIED} & 生成加密配置记录前即中止。\\
+ & \code{FIDO_UNCONFIRMED} & 已生成记录，回执缺失或无效。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{启动失败}\quad 将两端句柄初始化为 \code{NULL}。启动失败的一端没有句柄，另一端若已启动则调用本端结束函数。例如客户端已启动而设备启动失败时，客户端执行以下代码，此时 \code{cancelled} 为 \code{FIDO_DENIED}。
+\begin{sig}
+FidoStatus cancelled = setup_client_finish(client, NULL);
+client = NULL;
+\end{sig}
+\textbf{设备端取消}\quad 如果设备已启动但用户拒绝了在场确认，保留确认函数的返回值，另行结束设备句柄。此时 \code{closed} 为 \code{FIDO_DENIED}，设备仍未配置。
+\begin{sig}
+FidoStatus closed = setup_device_finish(device);
+device = NULL;
+\end{sig}
+
+\textbf{回执丢失}\quad 认证器已写入配置时，设备结束函数返回 \code{FIDO_OK}。设备应用先保存配置，再发送回执。客户端未收到回执时传 \code{NULL} 结束。若返回 \code{FIDO_UNCONFIRMED}，先核对设备记录，已配置则继续注册，未写入再重新配置。
+
+\newtopic{分角色注册与认证接口}\label{splitapi}
+\textbf{认证器端}\quad 申请挑战前先调用 \code{device_start()}，在同一操作句柄上依次处理绑定请求和命令消息。服务器端见第~\pageref{roleserverapi} 页，客户端见第~\pageref{roleclientapi} 页。
+\begin{sig}
+FidoStatus device_start(Device *d, const char *rp, bool enroll,
+                        DeviceOp **op);
+FidoStatus device_step(DeviceOp *op, const FidoFrame *in, FidoFrame *out);
+FidoStatus device_finish(DeviceOp *op);
+FidoStatus device_finish_ex(DeviceOp *op, bool *changed);
+\end{sig}
+
+\textbf{启动}\quad \code{d} 指向已配置且空闲的设备。\code{rp} 传入本轮服务器标识符。注册时传 \code{enroll=true} 并选择空位，认证时传 \code{false} 并选择已登记的位置。确认用户在场后，通过 \code{op} 返回本轮句柄，设备保持忙状态。
+
+\textbf{处理消息}\quad \code{in} 是收到的消息，\code{out} 是另一个可写缓冲区。第一次输出绑定应答，第二次验证命令的认证标签并输出响应消息。只发送 \code{out->data} 的前 \code{out->len} 字节。收发前均检查有效长度不超过缓冲区容量（8192 字节）。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.20}
+\tabletitle{devstatus}{认证器接口的返回值}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+调用 & 状态码 & 说明\\\midrule
+以上四个函数 & \code{FIDO_ARGUMENT} & 必填指针为空。\code{changed} 可为空。\\
+\code{device_start} & \code{FIDO_ARGUMENT} & 服务器标识符为空字符串。\\
+ & \code{FIDO_STATE} & 设备忙、尚未配置或所选位置与操作不符。\\
+ & \code{FIDO_LOCKED} & 授权尝试次数已达 8 次。\\
+ & \code{FIDO_INTERNAL} & 无法分配操作句柄。\\
+ & \code{FIDO_PRESENCE} & 未通过在场确认。\\
+ & \code{FIDO_OK} & 取得本轮句柄。\\[2pt]
+\code{device_step} & \code{FIDO_ARGUMENT} & 输入输出共用对象，或绑定请求长度错误。\\
+ & \code{FIDO_STATE} & 本轮操作已完成或已中止。\\
+ & \code{FIDO_DENIED} & 绑定失败、命令校验失败或凭据处理失败。\\
+ & \code{FIDO_OK} & 输出本次应答。第二次成功时已写入凭据或递增计数器。\\[2pt]
+两个结束函数 & \code{FIDO_OK} & 已生成认证器的响应消息。\\
+ & \code{FIDO_DENIED} & 在生成响应消息之前取消或中止。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{结束}\quad 成功启动后，正常完成或中途取消都须结束一次。两者均清除绑定状态、释放句柄并使设备恢复空闲。需要持久化时，传入可写的 \code{changed}，按第~\ref{recovery} 节处理。
+
+\clearpage\phantomsection\label{roleserverapi}\begingroup\setlength{\parskip}{4pt}
+\textbf{\large 服务器端的挑战和验证}\par
+服务器应用根据当前请求选择账户，核对服务器标识符、模式和操作类型。每个账户同时只处理一次注册或认证请求。
+\begin{sig}
+FidoStatus server_start(Server *s, const uint8_t tb[32], bool enroll,
+                        ServerOp **op, FidoFrame *challenge);
+FidoStatus server_finish(ServerOp *op, const FidoFrame *response);
+\end{sig}
+
+\begingroup\small\centering
+\tabletitle{srvargs}{服务器接口参数}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+参数 & 方向 & 取值与有效期\\\midrule
+\code{s} & 输入输出 & 空闲账户。成功启动后保持有效，直至本轮会话结束。\\
+\code{tb} & 输入 & 应用从当前受保护连接取得的 32 字节令牌绑定状态。启动时复制到会话中。\\
+\code{enroll} & 输入 & 注册用 \code{true}，要求账户未登记。认证用 \code{false}，要求账户已登记。\\
+\code{op} & 输出、输入 & 启动时传入句柄变量的地址。结束时传入取得的句柄，由库释放。\\
+\code{challenge} & 输出 & 应用提供的可写缓冲区，成功时得到本轮挑战消息。双因子挑战消息末尾附站点公钥。\\
+\code{response} & 输入 & 由客户端提交的完整响应消息。传 \code{NULL} 取消会话。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{令牌绑定状态}\quad 客户端与服务器在同一连接上使用相同的 \code{tb}。库通过参数接收该值，连接层负责提供。若在收到响应前更换连接，先取消原会话，双方从新连接重新取得 \code{tb}，服务器重新生成挑战。认证器与客户端之间的绑定状态 \code{bs} 不用作 \code{tb}。
+
+\begingroup\small\centering
+\tabletitle{srvstatus}{服务器接口返回值与会话状态}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+调用 & 状态码 & 说明\\\midrule
+\code{server_start} & \code{FIDO_ARGUMENT} & 账户、令牌绑定状态、句柄输出地址或挑战输出地址为空。\\
+ & \code{FIDO_STATE} & 账户忙，或登记状态与操作不符。\\
+ & \code{FIDO_INTERNAL} & 分配句柄或生成挑战失败。\\
+ & \code{FIDO_OK} & 账户进入忙状态。发送挑战并保留句柄。\\[3pt]
+\code{server_finish} & \code{FIDO_ARGUMENT} & 句柄为空。\\
+ & \code{FIDO_DENIED} & 已取消会话，或响应解析、验证失败。\\
+ & \code{FIDO_OK} & 验证通过，已登记凭据或更新计数器。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{超时与取消}\quad 若客户端中止或响应超时，调用 \code{server_finish(op, NULL)}。结束函数释放本轮句柄，账户恢复空闲。丢弃迟到的响应。下次请求使用新挑战。\par\endgroup
+
+\clearpage\phantomsection\label{roleclientapi}
+\textbf{\large 客户端的响应消息}\par
+客户端收到挑战后调用一次 \code{client_respond()}。库在本次调用中通过回调与认证器完成绑定并发送命令，随后组装响应消息。回调定义及示例见第~\ref{sec:8.5} 节。
+\begin{sig}
+typedef FidoStatus (*DeviceCall)(void *ctx, const FidoFrame *in,
+                                 FidoFrame *out);
+FidoStatus client_respond(const char *rp, bool enroll, const char *pin,
+    const uint8_t fp[32], const uint8_t tb[32], const uint8_t *feature,
+    size_t n, const FidoFrame *challenge, DeviceCall call, void *ctx,
+    FidoFrame *response);
+\end{sig}
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.22}
+\tabletitle{clientargs}{客户端响应函数的参数与来源}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+参数 & 方向 & 取值与来源\\\midrule
+\code{rp} & 输入 & 应用选择的非空服务器标识符。与服务器创建账户、认证器启动操作时采用的字符串一致。\\
+\code{enroll} & 输入 & 注册传 \code{true}，认证传 \code{false}，与两端启动时的取值一致。\\
+\code{pin} & 输入 & 用户本次输入的 PIN，编码和长度要求见第~\ref{sec:8.3} 节。调用结束后由应用清除输入缓冲区。\\
+\code{fp} & 输入 & 按设备查到的 32 字节配置公钥指纹。更换设备后读取相应的登记记录。\\
+\code{tb} & 输入 & 当前连接的 32 字节令牌绑定状态，见第~\pageref{roleserverapi} 页。\\
+\code{feature} & 输入 & 注册传入参考特征，认证传入当前样本。打包方法见第~\ref{bioapi} 节。\\
+\code{n} & 输入 & 特征长度，固定为 64 字节，指针须非空。\\
+\code{challenge} & 输入 & 服务器为本次操作生成的完整挑战消息。每次请求使用新挑战。\\
+\code{call} & 输入 & 同步回调函数指针，绑定和命令各调用一次，失败时提前返回。\\
+\code{ctx} & 输入 & 原样传给 \code{call} 的上下文指针。回调无需上下文时可传 \code{NULL}。\\
+\code{response} & 输出 & 独立于 \code{challenge} 的可写缓冲区。成功后由客户端应用发送给服务器。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{有效期}\quad 调用结束前，输入缓冲区和回调上下文均由应用保持有效。函数返回后，库清除本轮客户端临时状态。应用持有输出缓冲区直至发送完成。
+
+\textbf{返回值}\quad 必填指针为空、服务器标识符为空串、输入输出共用对象、特征指针与长度不匹配时返回 \code{FIDO_ARGUMENT}。挑战不符、PIN 格式错误、回调失败或响应生成失败时返回 \code{FIDO_DENIED}。仅当返回 \code{FIDO_OK} 时提交响应，认证结果以服务器回执为准。
+
+\newtopic{在场确认与设备回调}\label{sec:8.5}
+\textbf{用户在场确认}
+
+创建设备时传入 \code{Presence} 回调。认证库同步调用该函数，并传回创建时指定的上下文 \code{ctx}。
+\begin{sig}
+typedef bool (*Presence)(void *ctx, const char *rp, bool enroll);
+\end{sig}
+
+\begingroup\small\centering
+\tabletitle{997}{用户在场确认回调的参数和调用时机}
+\begin{tabular}{@{}llll@{}}\toprule
+操作 & \code{rp} & \code{enroll} & 调用时机\\\midrule
+设置 PIN & \code{FIDO_SETUP_CONTEXT} & \code{true} & 调用 \code{setup_device_confirm()} 时\\
+凭据注册 & 服务器标识符 & \code{true} & 调用 \code{device_start()} 时\\
+身份认证 & 服务器标识符 & \code{false} & 调用 \code{device_start()} 时\\\bottomrule
+\end{tabular}\par\endgroup
+
+回调按字符串内容判断 \code{rp} 是否等于 \code{FIDO_SETUP_CONTEXT}。其他请求按 \code{enroll} 区分注册与认证。\code{rp} 仅在回调执行期间有效。用户确认时返回 \code{true}，拒绝时返回 \code{false}。拒绝后，表中触发回调的函数返回 \code{FIDO_PRESENCE}。
+
+\textbf{客户端的设备回调}\quad \code{client_respond()} 通过 \code{DeviceCall} 同步联系认证器。应用为每轮操作创建独立的通道上下文。下表的消息类型对应 \code{examples/roles_ipc.c} 的 \code{exchange()}。
+
+\begingroup\small\centering
+\tabletitle{devcall}{同一客户端请求中的两次设备回调}
+\begin{tabularx}{.98\linewidth}{@{}lllX@{}}\toprule
+调用 & 发送类型 & 预期应答 & 认证器的操作\\\midrule
+第一次 & \code{BIND_REQ} & \code{BIND_REP} & 处理绑定请求并生成应答。\\
+第二次 & \code{COMMAND} & \code{TOKEN_REPLY} & 验证命令，生成本地响应。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{收发约定}\quad \code{in} 和 \code{out} 由库提供，回调结束后不再访问。将 \code{in->data} 的前 \code{in->len} 字节发往认证器。按请求类型核对应答，将应答写入 \code{out->data}，设置 \code{out->len}，成功返回 \code{FIDO_OK}。超出容量或类型不符时返回错误。
+
+\textbf{中途失败}\quad 回调一旦返回错误，\code{client_respond()} 就返回 \code{FIDO_DENIED}。应用若要区分超时、读写失败和设备拒绝，可在返回前把原因记入 \code{ctx}。服务器取消会话，认证器结束仍在使用的句柄，并按第~\ref{recovery} 节检查设备状态。
+
+\clearpage
+\textbf{\large 客户端的设备回调示例}\par
+下例沿用 \code{examples/roles_ipc.c} 的消息类型和收发函数。客户端在同一条设备通道上发送两次请求，用回调次数区分绑定和命令。
+
+\textbf{设备通道}\quad \code{Link} 保存认证器通道 \code{fd} 和回调次数 \code{turn}。\code{put()} 发送带类型的消息，\code{get()} 将载荷写入输出缓冲区并返回消息类型。两者由示例程序实现。
+\begin{sig}
+static FidoStatus exchange(void *ctx, const FidoFrame *in,
+                           FidoFrame *out) {
+    Link *link = ctx;
+    unsigned turn = link->turn++;
+    if (turn > 1) return FIDO_STATE;
+    put(link->fd, turn ? COMMAND : BIND_REQ, in->data, in->len);
+    int expected = turn ? TOKEN_REPLY : BIND_REP;
+    return get(link->fd, out) == expected ? FIDO_OK : FIDO_DENIED;
+}
+\end{sig}
+
+\textbf{提交响应}\quad \code{t} 和 \code{s} 分别是通往认证器和服务器的通道。\code{reg} 在注册时为真，认证时为假。每次收到挑战后重新创建 \code{Link}。变量 \code{channel} 对应令牌绑定状态 \code{tb}。\code{sample} 是本次使用的 64 字节特征。
+\begin{sig}
+Link link = {t, 0};
+FidoFrame response;
+FidoStatus rc = client_respond(site, reg, pin, fp, channel,
+    sample, 64, &challenge, exchange, &link, &response);
+if (rc != FIDO_OK) {
+    put(s, CANCEL, NULL, 0);
+} else {
+    put(s, RESPONSE_FRAME, response.data, response.len);
+}
+\end{sig}
+
+\textbf{读取回执}\quad 客户端提交响应后读取 \code{RESULT}。回执的载荷只有一个字节，1 表示接受，0 表示拒绝。若消息类型或长度不符、取值无效或未收到回执，结果未知。注册结果未知时先核对账户。
+
+示例中的 \code{CANCEL} 只发给服务器。若回调提前结束，应用还应通知仍在等待命令的认证器取消操作，或由认证器超时结束。
+
+\newtopic{状态保存与恢复}\label{sec:8.6}\begingroup\setlength{\parskip}{4pt}
+应用为设备和独立账户分别保管 32 字节存储密钥 \code{key}，每次保存前为对应对象分配新的版本号 \code{generation}。
+\begin{sig}
+size_t device_blob_size(void);
+size_t server_blob_size(void);
+
+FidoStatus device_save(const Device *d, const uint8_t key[32],
+                       uint64_t generation, uint8_t *out, size_t n);
+FidoStatus server_save(const Server *s, const uint8_t key[32],
+                       uint64_t generation, uint8_t *out, size_t n);
+
+FidoStatus device_load(Device *d, const uint8_t key[32],
+                       uint64_t generation, const uint8_t *in, size_t n);
+FidoStatus server_load(Server *s, const uint8_t key[32],
+                       uint64_t generation, const uint8_t *in, size_t n);
+\end{sig}
+
+\textbf{快照长度}\quad \code{device_blob_size()} 和 \code{server_blob_size()} 分别返回只有一个凭据位置的设备和一个独立账户的快照字节数。设备有多个位置时改用 \code{device_records_size(d)}。共享站点与账户见第~\ref{sec:8.9} 节。
+
+\textbf{缓冲区}\quad 保存时，应用分配 \code{out}，将查询到的长度传给 \code{n}。加载时，\code{in} 指向完整快照，\code{n} 取实际长度，\code{generation} 传入该快照对应的可信版本号。新设备默认只有一个位置，加载多凭据快照时以文件中的快照长度为准。输入输出缓冲区和密钥由应用管理，调用结束后可以释放。
+\begingroup\small\centering
+\tabletitle{1087}{快照接口的调用条件和结果}
+\begin{tabularx}{.92\linewidth}{@{}llX@{}}\toprule
+函数 & 对象条件 & 成功结果\\\midrule
+\code{device_save()} & 已配置、空闲 & 输出设备配置、授权尝试次数及凭据状态的加密记录。\\
+\code{server_save()} & 已注册、空闲 & 输出站点配置、登记凭据与计数器的加密记录。\\
+\code{device_load()} & 由 \code{device_new()} 新建 & 恢复设备状态，沿用新对象的回调。\\
+\code{server_load()} & 由 \code{server_new()} 新建 & 核对服务器标识符、模式和阈值后恢复账户。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{返回值}\quad \code{FIDO_OK} 表示快照已写入缓冲区或对象已恢复。传入空指针，或传入的字节数不符合快照格式时，函数返回 \code{FIDO_ARGUMENT}。对象状态不符合表中条件时返回 \code{FIDO_STATE}。快照加密或设备快照内存分配失败时返回 \code{FIDO_INTERNAL}。
+
+\textbf{恢复失败}\quad 加载返回 \code{FIDO_DENIED} 时，核对快照、存储密钥、可信版本号、凭据参数组，独立账户还应核对服务器配置。使用新对象重新加载。\par\endgroup
+
+\newtopic{分角色结束与中断恢复}\label{recovery}
+以下代码分别在认证器和服务器进程中运行。应用预先分配好快照缓冲区 \code{out}，传入长度 \code{n}、本端存储密钥 \code{key} 和本次保存的版本号 \code{g}。结束操作后，句柄失效。
+
+\textbf{认证器端}\quad 命令处理结束或中途取消时都检查 \code{changed}。已生成响应消息，或结束时的授权尝试次数与开始时不同，都会使它为真。即使 \code{local} 表示失败，也要保存发生变化的设备。
+\begin{sig}
+bool changed = false;
+FidoStatus local = device_finish_ex(op, &changed);
+op = NULL;
+FidoStatus saved = FIDO_OK;
+if (changed)
+    saved = device_save(d, key, g, out, n);
+\end{sig}
+只有 \code{changed} 为真且 \code{saved == FIDO_OK} 时，\code{out} 中才有本次生成的快照。先写入快照并更新可信版本号。若 \code{local == FIDO_OK}，再发送先前由 \code{device_step()} 生成的响应消息。
+
+\textbf{服务器端}\quad 独立账户收到客户端的完整响应时令 \code{reply} 指向该消息。若超时或收到取消通知，令 \code{reply} 为 \code{NULL}。
+\begin{sig}
+FidoStatus decision = server_finish(op, reply);
+op = NULL;
+if (decision == FIDO_OK) {
+    FidoStatus saved = server_save(s, key, g, out, n);
+    if (saved != FIDO_OK) return saved;
+}
+\end{sig}
+\code{decision} 表示本次验证结果。只有验证通过且快照生成成功时才写入账户快照。完成写入和版本更新后再返回成功回执。共享站点的账户改用 \code{account_save()}。
+
+\textbf{保存失败}\quad 暂停该对象的新操作，保留最新状态。快照已生成时重试写入，尚未生成时用当前对象重新保存。登记结果未知时按第~\ref{reconcile} 节核对。
+
+第~\ref{appguide} 节的 \code{examples/roles_app.c} 和 \code{examples/roles_store.h} 展示了各端写入快照与重启恢复的完整步骤。
+
+\newtopic{状态码与错误处理}\label{status}
+返回 \code{FidoStatus} 的函数使用下表中的状态码。返回对象指针的创建函数以 \code{NULL} 表示失败。
+
+\begingroup\small\centering
+\tabletitle{1180}{接口状态码与处理方法}
+\begin{tabularx}{.92\linewidth}{@{}rlX@{}}\toprule
+数值 & 枚举名 & 含义与处理方法\\\midrule
+0 & \code{FIDO_OK} & 调用成功，可使用输出或更新后的对象。\\
+1 & \code{FIDO_ARGUMENT} & 检查必填指针、字符串、缓冲区长度和模式参数。\\
+2 & \code{FIDO_STATE} & 检查对象是否正忙，以及配置、注册或恢复顺序是否正确。\\
+3 & \code{FIDO_INIT} & 认证库初始化失败，停止创建对象。\\
+4 & \code{FIDO_PRESENCE} & 用户未确认，结束本次操作。\\
+5 & \code{FIDO_DENIED} & 按调用的接口和最后完成的步骤定位失败原因。\\
+6 & \code{FIDO_LOCKED} & 认证器的授权尝试次数已达上限，停止重试。\\
+7 & \code{FIDO_INTERNAL} & 会话创建、内存分配或快照加密失败，保留原有记录。\\
+8 & \code{FIDO_UNCONFIRMED} & 客户端未核实配置写入结果。按第~\ref{sec:8.3} 节处理。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{先看出错的函数}\quad \code{FIDO_DENIED} 在不同阶段对应不同的结果。处理失败时，分别保留最先出错的函数及其返回值、结束函数的返回值和存储结果。
+\begin{itemize}
+\item 设备回调失败时，客户端只得到 \code{FIDO_DENIED}，从回调上下文读取传输错误。设备端保留 \code{device_step()} 的实际返回值。
+\item 主动取消服务器会话时，\code{server_finish(op, NULL)} 也返回 \code{FIDO_DENIED}。此时服务器没有验证响应。
+\item 设备已经生成响应时，即使服务器拒绝或客户端没有收到回执，本地凭据或计数器也已更新，按第~\ref{recovery} 节保存。
+\end{itemize}
+
+\textbf{定位错误}\quad 各端记录本轮操作标识、阶段、消息长度和返回值，结合第~\ref{callerrors} 节核对。日志中省略 PIN、私钥、绑定密钥和生物特征。
+
+\newtopic{同一站点的多个账户与设备凭据}\label{sec:8.9}
+
+\code{server_new()} 适用于单独管理的账户。多个账户共用站点配置时，先用 \code{site_new()} 建立站点，再为每个账户调用一次 \code{account_new()}。各账户分别保存用户标识符、凭据标识符、公钥和计数器。站点还持有特征加密密钥对和匹配阈值，每个账户单独保存参考特征密文。
+
+\begin{sig}
+FidoSite *site_new(const char *rp, bool dual, unsigned threshold);
+Server *account_new(FidoSite *site);
+void site_free(FidoSite *site);
+FidoStatus device_select(Device *d, size_t index);
+size_t device_records_size(const Device *d);
+\end{sig}
+
+\textbf{站点与账户的有效期}\quad \code{site_new()} 的三个参数与 \code{server_new()} 相同。服务器标识符为空、阈值越界、内存分配或密钥生成失败时返回 \code{NULL}。成功时应用持有一个站点引用。
+
+\code{account_new(site)} 为新账户保留一个站点引用，返回尚未登记的 \code{Server} 指针。站点指针为空、引用计数已满或分配失败时返回 \code{NULL}。同一站点的账户创建、释放和快照操作串行执行。逐个调用 \code{server_free()} 释放账户，再用 \code{site_free()} 释放应用持有的站点引用。传入 \code{NULL} 时释放函数直接返回。
+
+\textbf{选择设备上的凭据}\quad 同一设备的凭据共用 PIN 和授权尝试次数，各自维护私钥和计数器。配置或恢复后默认选中 0 号位置。应用保存各账户与位置编号的对应关系，在 \code{device_start()} 之前用 \code{device_select(d, index)} 切换。
+
+\begingroup\small\centering
+\tabletitle{slotselect}{选择或追加凭据位置的结果}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+返回值 & 条件与结果\\\midrule
+\code{FIDO_OK} & 选中已有位置，或在已登记的末项之后追加并选中一个空位。\\
+\code{FIDO_ARGUMENT} & 设备指针为空、编号跳过下一位置或超出可分配范围。\\
+\code{FIDO_STATE} & 设备忙、未配置或末项为空时仍请求追加。\\
+\code{FIDO_INTERNAL} & 新位置分配失败。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+例如，账户 A 在 0 号位置注册成功后，调用 \code{device_select(d, 1)}。成功后可为账户 B 注册。下次使用 A 前先调用 \code{device_select(d, 0)}。选择失败时停止本次操作。
+
+\textbf{设备快照}\quad \code{device_records_size(d)} 返回包含全部位置的快照长度，空位也占空间。仅有一个位置时长度等于 \code{device_blob_size()}，传入空指针返回 0。
+
+\clearpage
+\textbf{\large 共享站点和账户的保存与恢复}\par
+站点配置保存一份，已登记的账户各自保存一份。每个对象使用独立的 32 字节存储密钥 \code{key} 和可信版本号 \code{g}。同一站点下增加账户时，沿用原站点配置。
+\begin{sig}
+size_t site_blob_size(void);
+size_t account_blob_size(void);
+FidoStatus site_save(const FidoSite *site, const uint8_t key[32],
+                     uint64_t g, uint8_t *out, size_t n);
+FidoSite *site_restore(const char *rp, bool dual, unsigned threshold,
+                       const uint8_t key[32], uint64_t g,
+                       const uint8_t *in, size_t n);
+FidoStatus account_save(const Server *s, const uint8_t key[32],
+                        uint64_t g, uint8_t *out, size_t n);
+FidoStatus account_load(Server *s, const uint8_t key[32],
+                        uint64_t g, const uint8_t *in, size_t n);
+\end{sig}
+
+\textbf{长度与所有权}\quad 站点快照的 \code{n} 取 \code{site_blob_size()}，账户快照取 \code{account_blob_size()}。两者均为精确字节数。应用分配并持有输出缓冲区 \code{out}，保存成功后写入存储。加载时保持输入缓冲区 \code{in} 有效至调用结束。
+
+\begingroup\small\centering
+\tabletitle{sharesave}{共享站点和账户的快照操作}
+\begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
+调用 & 成功结果 & 失败原因\\\midrule
+\code{site_save} & 返回 \code{FIDO_OK}，得到站点快照。 & 参数或长度错误、加密失败。\\[3pt]
+\code{site_restore} & 返回恢复后的站点指针，由应用持有一个引用。 & 参数或长度错误、分配失败、验证失败，或 \code{rp}、模式、阈值与快照不符，均返回 \code{NULL}。\\[3pt]
+\code{account_save} & 空闲且已登记的共享账户输出快照，返回 \code{FIDO_OK}。 & 参数或长度错误、账户状态或类型不符、加密失败。\\[3pt]
+\code{account_load} & 将账户恢复到新建的共享账户对象，返回 \code{FIDO_OK}。 & 参数或长度错误、账户已登记、正忙或类型不符、快照验证失败或站点不符。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{状态码}\quad 三个返回 \code{FidoStatus} 的函数遇到空指针或长度错误时返回 \code{FIDO_ARGUMENT}。账户类型或状态不符返回 \code{FIDO_STATE}，加密失败返回 \code{FIDO_INTERNAL}。账户快照验证失败或站点不匹配返回 \code{FIDO_DENIED}。
+
+\textbf{重启}\quad 先调用 \code{site_restore()}。取得有效站点后，依次为每个账户调用 \code{account_new(site)} 和 \code{account_load()}。若加载失败，释放该账户，核对存储记录后重试。
+
+\newtopic{登记核对与凭据清理}\label{reconcile}
+\begingroup\small\centering
+\tabletitle{roledecision}{注册中断后各端能够确认的事实与下一步操作}
+\begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
+本端可见的结果 & 能够确认的事实 & 处理方式\\\midrule
+设备未生成响应 & 本轮未写入新凭据，授权尝试次数可能变化。 & 设备有变化时先保存，再重新绑定。\\[3pt]
+设备已生成响应 & 本地凭据已写入，服务器的登记结果待核实。 & 保存设备并保留凭据，核对账户。\\[3pt]
+服务器明确拒绝 & 本轮未登记新凭据。 & 排查原因，核对账户与本地凭据后决定是否重试。\\[3pt]
+客户端未收到回执 & 服务器可能已接受并登记。 & 查询权威账户记录，核实前不重试注册或清理。\\\bottomrule
+\end{tabularx}\par\endgroup
+\textbf{核对登记记录}\quad 设备和账户空闲后，两端分别查询本地记录，应用通过可信的账户管理渠道比对凭据标识符。登记结果查明前保留原凭据。
+\begin{sig}
+typedef struct {
+    bool registered, dual;
+    uint8_t credential_id[32];
+    uint64_t counter;
+} FidoRecordInfo;
+
+size_t device_slot_count(const Device *d);
+FidoStatus device_record_info(const Device *d, size_t i,
+                              FidoRecordInfo *out);
+FidoStatus server_record_info(const Server *s, FidoRecordInfo *out);
+FidoStatus device_clear_record(Device *d, size_t i, const uint8_t id[32]);
+\end{sig}
+
+\textbf{查询位置}\quad \code{device_slot_count(d)} 返回包括空位在内的位置总数。编号 \code{i} 从 0 开始，小于位置总数。\code{d} 为空指针或设备尚未配置时返回 0。
+
+\textbf{读取结果}\quad 两个查询函数分别从设备位置 \code{i} 和服务器账户 \code{s} 复制信息到应用提供的 \code{out}。成功时先读 \code{registered}。双方已登记时再比对模式 \code{dual} 和 32 字节凭据标识符 \code{credential_id}，并读取各自的计数器 \code{counter}。
+
+\clearpage
+\textbf{\large 核对登记记录与清理本地凭据}\par
+认证中断可能使设备的计数器领先。若双方均已登记且凭据标识符与模式一致，保留各自最新的计数器，使用新挑战发起认证。标识符不同或只有一端已登记时，先核实账户与设备位置的对应关系。
+
+\begingroup\small\centering
+\tabletitle{recordstatus}{查询与清理函数的返回值}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+调用 & 返回值 & 说明\\\midrule
+下列三个函数 & \code{FIDO_ARGUMENT} & 对象或必填缓冲区为空，或者设备位置越界。\\
+ & \code{FIDO_STATE} & 当前对象忙，或设备尚未配置。\\[3pt]
+\code{device_record_info} & \code{FIDO_OK} & 返回位置的当前记录，空位也可查询。\\
+\code{server_record_info} & \code{FIDO_OK} & 返回账户的当前记录，未登记账户也可查询。\\[3pt]
+\code{device_clear_record} & \code{FIDO_STATE} & 目标位置为空。\\
+ & \code{FIDO_DENIED} & 当前位置的凭据标识符与 \code{id} 不符。\\
+ & \code{FIDO_OK} & 已清除该位置的本地凭据，服务器账户保持原状。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{清理条件}\quad 确认服务器未登记这份凭据后，可以保留原位置，改用空位注册。若应用批准清理，使用批准时核对过的 32 字节标识符和原位置再次比对。以下函数在认证器端运行，\code{approved} 指向应用保存的那份标识符。
+\begin{sig}
+FidoStatus clear_approved(Device *d, size_t i,
+                          const uint8_t approved[32]) {
+    FidoRecordInfo info;
+    if (!approved) return FIDO_ARGUMENT;
+    FidoStatus rc = device_record_info(d, i, &info);
+    if (rc != FIDO_OK) return rc;
+    if (!info.registered) return FIDO_STATE;
+    return device_clear_record(d, i, approved);
+}
+\end{sig}
+\textbf{保存变更}\quad 清理末项时收回连续的尾部空位，至少保留位置 0。其余凭据的编号不变。若原选中位置已收回，设备改选 0。清理成功后重新查询 \code{device_records_size(d)}，按第~\ref{sec:8.6} 节生成并保存设备快照，更新应用维护的账户与位置记录。
+
+\newtopic{双因子特征的编码与距离计算}\label{bioapi}
+客户端的 \code{client_respond()} 接收已量化并打包的 64 字节特征。按位打包和计算汉明距离时包含 \code{biometric.h}。
+
+\begin{sig}
+static inline void bio_set(uint8_t *p, size_t i, int bit);
+static inline unsigned bio_distance(const uint8_t *a, const uint8_t *b);
+\end{sig}
+
+\textbf{按位写入}\quad 每次编码前将 64 字节数组清零。位号 $i$ 的范围是 0 至 511，对应字节下标 $\lfloor i/8\rfloor$，字节内从最高位开始。\code{bio_set()} 按位或写入，\code{p} 指向可写数组。\code{bit} 传 1 置位，传 0 保留原值，函数无返回值。
+
+\begingroup\small\centering
+\tabletitle{bits}{只将指定位置设为 1 时的编码结果}
+\begin{tabularx}{.94\linewidth}{@{}Xllll@{}}\toprule
+设为 1 的位置 & 第 0 字节 & 第 1 字节 & 第 63 字节 & 其余字节\\\midrule
+0、7、8、511 & \code{0x81} & \code{0x80} & \code{0x01} & \code{0x00}\\
+0、8 & \code{0x80} & \code{0x80} & \code{0x00} & \code{0x00}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{计算汉明距离}\quad \code{a} 和 \code{b} 均指向可读的 64 字节数组。函数逐字节异或并累计结果中 1 的个数，返回值为 0 至 512。下例中，只有第 7 位和第 511 位不同。距离为 2 时，程序以 0 退出。
+
+\begin{sig}
+#include "biometric.h"
+
+int main(void) {
+    uint8_t ref[64] = {0}, probe[64] = {0};
+    bio_set(ref, 0, 1);   bio_set(ref, 7, 1);
+    bio_set(ref, 8, 1);   bio_set(ref, 511, 1);
+    bio_set(probe, 0, 1); bio_set(probe, 8, 1);
+    return bio_distance(ref, probe) == 2 ? 0 : 1;
+}
+\end{sig}
+
+\textbf{服务器匹配}\quad 服务器在 \code{webauthn.c} 的 \code{biometric()} 中核对随机数，计算两份解密后的盲化特征的汉明距离。距离小于或等于站点阈值时，特征匹配通过。
+
+\clearpage
+\textbf{\large 客户端接入已量化的生物特征}\par
+应用负责采集、特征提取和量化。注册时采集参考特征，认证时重新采集样本。两次采用同样的量化规则和位序。第~\ref{datacheck} 节介绍评估程序如何将浮点向量量化为二值结果。
+
+\textbf{输入格式}\quad 下面的函数接收 512 个字节，每个字节表示一个二值结果。逐项检查元素是否为 0 或 1，并按前页说明打包。调用 \code{client_respond()} 时，传入打包后的 64 字节数组和它的字节数。
+\begin{sig}
+#include "fido.h"
+#include "biometric.h"
+
+FidoStatus respond_bio(const char *rp, bool enroll, const char *pin,
+                       const uint8_t fp[32], const uint8_t tb[32],
+                       const uint8_t bits[512],
+                       const FidoFrame *challenge, DeviceCall call,
+                       void *ctx, FidoFrame *response) {
+    uint8_t feature[64] = {0};
+    if (!bits) return FIDO_ARGUMENT;
+    for (size_t i = 0; i < 512; ++i) {
+        if (bits[i] > 1) return FIDO_ARGUMENT;
+        bio_set(feature, i, bits[i]);
+    }
+    return client_respond(rp, enroll, pin, fp, tb, feature,
+                          sizeof feature, challenge, call, ctx, response);
+}
+\end{sig}
+
+\textbf{返回值}\quad 输入元素越界或 \code{bits} 为空时，示例函数直接返回 \code{FIDO_ARGUMENT}。其余情况返回 \code{client_respond()} 的结果。客户端成功生成响应后，由服务器验证响应并在认证时核对特征。若已启动设备或服务器而客户端提前返回错误，两端按第~\ref{recovery} 节结束操作。
+
+\textbf{已经打包的输入}\quad 若采集模块已按相同位序输出 64 字节数组，直接传给 \code{client_respond()}。数组在调用期间保持有效，函数返回后应用即可清除本次输入。
+
+\clearpage\section{编译、运行与应用集成}
+\sub{编译环境与依赖}\label{buildenv}
+\code{examples/roles_ipc.c} 编译成一个程序。启动时分别传入 \code{server}、\code{device} 和 \code{client}，三个进程各自初始化认证库，执行对应角色的操作。
+
+在交付根目录打开 POSIX Shell，检查下列工具。编译器须支持 C11，系统须提供 POSIX 时钟。两种构建方式都用 CMake 3.20 或更高版本编译第三方库。
+\begin{sig}
+command -v cc make cmake ar tar shasum awk
+cmake --version
+command -v cmp mktemp mkfifo
+\end{sig}
+末行检查示例和验收脚本所需的工具。运行 CTest 还需 \code{ctest}。在 macOS 上，若未设置 \code{SDKROOT}，构建脚本通过 \code{xcrun} 定位 SDK。
+
+\sub{编译三进程示例与选择参数组}\label{buildmake}
+首次构建时，\code{src/vendor/build.sh} 校验归档并离线编译依赖。从交付根目录执行下列命令。末行显示程序所用的凭据参数组，默认输出 \code{1024}。
+\begin{sig}
+cd 源码
+make build/demo-roles_ipc
+./build/demo-roles_ipc --profile
+\end{sig}
+
+\textbf{使用默认参数}\quad 按第~\ref{ipcdemo} 节启动三端，使用相同的凭据参数组和认证模式。
+
+\textbf{切换参数组}\quad 在“源码”目录执行下列命令，切换到 ML-KEM-768。末行应输出 \code{768}。将 768 换成 512 或 1024 可选择另外两组参数。
+\begin{sig}
+make CFLAGS="-O2 -DFIDO_MLKEM=768" build/demo-roles_ipc
+./build/demo-roles_ipc --profile
+\end{sig}
+Make 按选项将产物存入 \code{build/config/} 的不同子目录，并更新目标文件的符号链接。每次运行 Make 时都要指定选项，省略则取环境值或默认值。三端使用同一份程序。应用可调用 \code{fido_credential_profile()} 查询参数组。
+
+\textbf{验收环境}\quad 记录计时环境时，macOS 需提供 \code{sw_vers}、\code{system_profiler} 和 \code{plutil}，Linux 需能读取 \code{/proc/cpuinfo} 和 \code{/proc/meminfo}。恢复测试读取 \code{/dev/urandom}，解压特征文件需 \code{gzip}。验收步骤见第~\ref{acceptance} 节。
+
+\newtopic{运行三进程双因子示例}\label{ipcdemo}
+按第~\ref{buildmake} 节编译后，在同一台主机上以同一用户打开三个终端，均进入“源码”目录。三个进程都使用 \code{dual} 模式，通过同一私有目录中的两对命名管道通信。
+
+\textbf{终端一　启动服务器}\quad 记下 \code{echo} 输出的绝对路径。服务器创建账户后等待客户端请求。
+\begin{sig}
+D=$(mktemp -d)
+echo "$D"
+./build/demo-roles_ipc server "$D" dual
+\end{sig}
+
+\textbf{终端二　启动认证器}\quad 终端一显示 \code{server ready} 后，将下方路径换成刚才记下的绝对路径。认证器发行设备，将指纹写入 \code{device.fp}，模拟设备登记。
+\begin{sig}
+D='/path/from/mktemp'
+./build/demo-roles_ipc device "$D" dual
+\end{sig}
+
+\textbf{终端三　启动客户端}\quad 终端二显示 \code{device ready} 后，将下方路径换成同一绝对路径。客户端先与认证器完成首次配置，再向服务器发起注册和认证。
+\begin{sig}
+D='/path/from/mktemp'
+./build/demo-roles_ipc client "$D" dual
+\end{sig}
+
+\begingroup\small\centering
+\tabletitle{ipcoutcomes}{正常运行时各终端的关键输出}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+进程 & 预期结果\\\midrule
+服务器 & 注册与认证各输出一次 \code{server_finish accepted=1}。\\[3pt]
+认证器 & 依次输出 \code{device: PIN configured}、\code{device: credential saved} 和 \code{device: counter updated}。\\[3pt]
+客户端 & 依次输出 \code{setup OK}、\code{register OK}、\code{login OK}，退出码为 0。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{示例输入}\quad 注册特征全零，认证样本各字节均为 \code{0x03}，汉明距离为 128 位，阈值为 150 位。示例使用 PIN \code{123456}，在场回调自动确认，令牌绑定状态使用固定的测试值。首次配置有五条协议消息和两条在场确认消息。计入每条 3 字节的传输头，共 $2448+7\times3=2469$ 字节。
+
+\textbf{退出与重试}\quad 默认超时为 60 秒。账户和设备记录仅保存在进程内存中。三端退出后，在终端一用 \code{rmdir "$D"} 删除空目录。下次运行时新建目录。中断测试见第~\ref{ipccases} 节。
+
+\newtopic{CMake 构建方式}\label{cmakebuild}\begingroup\setlength{\parskip}{3pt}\renewcommand{\arraystretch}{1.2}
+在“源码”目录执行。Make 与 CMake 共用 \code{build/vendor/}，须依次构建。
+\begin{sig}
+cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cmake
+./build/cmake/demo-roles_ipc --profile
+ctest --test-dir build/cmake --output-on-failure
+\end{sig}
+CTest 共十项，含七项功能测试、注册恢复、三进程通信和重启认证。要切换到 ML-KEM-768，在首行加上 \code{-DFIDO_MLKEM=768}，重新构建并核对输出。CMake 在本构建目录中保留该选项。
+
+\begingroup\small\centering
+\tabletitle{1252}{Make 和 CMake 的主要构建产物（单配置）}
+\begin{tabular}{@{}lll@{}}\toprule
+产物 & Make & CMake\\\midrule
+三进程示例 & \code{build/demo-roles_ipc} & \code{build/cmake/demo-roles_ipc}\\
+重启示例 & \code{build/demo-roles_app} & \code{build/cmake/demo-roles_app}\\
+静态库 & \code{build/libfido.a} & \code{build/cmake/libfido.a}\\
+多账户测试 & \code{build/test_records} & \code{build/cmake/test_records}\\\bottomrule
+\end{tabular}\par\endgroup
+
+\textbf{接入宿主工程}\quad 下例从空工程开始。将“源码”目录复制到工程根目录，略去 \code{build/} 和本地特征文件。在根目录的 \code{CMakeLists.txt} 中写入以下配置。
+\begingroup\xeCJKsetup{CJKecglue={}}
+\begin{sig}
+cmake_minimum_required(VERSION 3.20)
+project(my_app LANGUAGES C)
+add_subdirectory("源码" fido-build)
+add_executable(my_app "源码/examples/roles_ipc.c")
+target_compile_features(my_app PRIVATE c_std_11)
+target_compile_definitions(my_app PRIVATE _POSIX_C_SOURCE=200809L)
+target_link_libraries(my_app PRIVATE fido)
+\end{sig}
+\endgroup
+
+\code{my_app} 从 \code{fido} 继承头文件搜索路径和依赖库。在工程根目录运行以下命令。
+\begin{sig}
+cmake -S . -B out
+cmake --build out --target my_app
+./out/my_app --profile
+\end{sig}
+
+\textbf{运行三端}\quad 直接构建时，使用 \code{./build/cmake/demo-roles_ipc}。从宿主工程根目录启动时，使用 \code{./out/my_app}。替换第~\ref{ipcdemo} 节三条命令中的程序路径，保留角色、目录和模式。
+
+\textbf{迁移工程}\quad CMake 缓存中含有绝对路径。迁移前另存复测数据，复制工程时略去 \code{build/} 和 \code{out/}，在新路径下重新构建。\par\endgroup
+
+\newtopic{应用程序集成方法}\label{integration}
+\textbf{手动链接}\quad 在应用源文件中加入 {\small\ttfamily \#include "fido.h"}。以下命令在“源码”目录运行。示例使用 POSIX 接口，编译时指定 \code{_POSIX_C_SOURCE=200809L}。换用自己的源文件时，保留各静态库的链接顺序。
+\begin{sig}
+make build/libfido.a
+cc -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude examples/roles_ipc.c \
+  build/libfido.a build/vendor/libmlkem.a build/vendor/oqs/lib/liboqs.a \
+  build/vendor/libsodium-stable/src/libsodium/.libs/libsodium.a \
+  -lm -pthread -o build/app-roles
+./build/app-roles --profile
+\end{sig}
+
+最后一条命令显示凭据参数组。将第~\ref{ipcdemo} 节中的程序路径换成 \code{./build/app-roles}，依次启动三个进程。切换参数组后，\code{build/libfido.a} 指向新的静态库，应用需重新链接。
+
+\textbf{三端接入}\quad 各进程启动时调用一次 \code{fido_init()}。客户端实现 \code{DeviceCall} 回调。各端通过受保护的连接传递库生成的消息，核对站点、操作类型、认证模式和会话。消息编码见 \code{src/wire.c}，长度见第~\ref{sec:7.3} 节。
+
+\begingroup\small\centering
+\tabletitle{1344}{各调用阶段的接入要求}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+调用阶段 & 应用程序的职责\\\midrule
+发行与配置 & 从独立的可信记录读取配置公钥指纹，通过在场回调取得用户确认。未收到有效配置回执时按第~\ref{sec:8.3} 节处理。\\
+选择账户与凭据 & 维护账户、设备和凭据位置的对应关系。同一对象上的操作串行执行。\\
+注册或认证 & 获取 PIN 和当前连接的 32 字节令牌绑定状态。注册传入 64 字节参考特征，认证传入相同编码的 64 字节样本。用完清除临时输入。\\
+处理结果 & 客户端收到服务器的接受回执后报告成功。未收到回执时，提示结果未知。\\
+持久化 & 设备状态有变化就保存，包括操作失败时。服务器验证通过后保存账户。保存顺序见第~\ref{recovery} 节。\\
+释放资源 & 每个操作句柄只结束一次。等相关操作结束或取消、回调返回后，再释放对象和回调上下文。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\sub{构建产物与清理}\label{sec:9.6}
+\code{make deps} 编译依赖。清理前先另存复测输出。\code{make clean} 和 \code{make distclean} 都会删除整个 \code{build/}，包括第三方依赖和默认的 CMake 构建目录。\code{results/} 与宿主工程的 \code{out/} 保留。
+
+\newtopic{三进程注册与重启认证示例}\label{appguide}
+\code{examples/roles_app.c} 每次只执行一次注册或认证。客户端在父进程运行，认证器、服务器各在一个子进程运行。三个进程都退出后，下一条命令从文件中恢复状态。以下命令在“源码”目录的同一终端执行。
+
+\begin{sig}
+make build/demo-roles_app
+D=$(mktemp -d)
+./build/demo-roles_app register dual "$D"
+./build/demo-roles_app login    dual "$D"
+./build/demo-roles_app login    dual "$D"
+\end{sig}
+注册时使用当前用户独占的空目录。后两次运行保留 \code{$D}，使用与注册相同的模式和 ML-KEM 参数集。确认每条命令退出码为 0 再继续。
+
+\begingroup\small\centering
+\tabletitle{restart}{三次独立运行的预期结果}
+\begin{tabularx}{.99\linewidth}{@{}lXXl@{}}\toprule
+操作 & 认证器输出 & 服务器输出 & 最后一行\\\midrule
+注册 & \code{counter=0 version=2} & \code{counter=0 version=1} & \code{register OK}\\[3pt]
+首次认证 & \code{counter=1 version=3} & \code{counter=1 version=2} & \code{login OK}\\[3pt]
+再次认证 & \code{counter=2 version=4} & \code{counter=2 version=3} & \code{login OK}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\code{counter} 表示认证计数器，\code{version} 表示本端快照版本。注册时认证器先保存配置，再保存新凭据，服务器只保存一次账户。后两次认证均从上次状态继续。运行 \code{make test-restart} 可自动核对两种模式的全部输出。
+
+\textbf{消息通道}\quad \code{launch()} 用两对本地套接字分别连接客户端与认证器、客户端与服务器。三端使用同一服务器标识符 \code{example.org}。函数 \code{send_msg()} 和 \code{receive()} 负责消息类型、长度和收发，只有有效载荷传入库。
+
+\textbf{替换示例输入}\quad 示例使用 PIN \code{123456}，在场回调自动确认。注册时使用全零参考特征，认证时样本各字节为 \code{0x03}，汉明距离为 128 位。应用从用户界面获取 PIN，通过在场确认回调读取用户的选择，从可信设备清单读取指纹。
+
+\textbf{令牌绑定状态}\quad 示例先启动认证器，再生成 32 字节随机值供客户端和服务器共用。接入应用时，客户端和服务器从同一受保护连接取得 \code{tb}，分别传给 \code{client_respond()} 和 \code{server_start()}。
+
+\clearpage
+{\large\bfseries 认证器进程如何完成配置和响应命令\par}
+\code{run_device()} 在注册时用 \code{device_issue()} 创建设备，将指纹写入 \code{device.fp} 以模拟发行登记。认证时改用 \code{device_new()} 和 \code{load_device()}，恢复设备后直接调用 \code{device_request()}。
+
+\textbf{首次配置}\quad 认证器收到客户端的在场确认请求后调用 \code{setup_device_confirm()}。配置完成后，先保存快照再发送回执。
+
+\begin{appcode}
+static bool setup_device(Device *d, int fd, Store *store) {
+    SetupDevice *op = NULL;
+    FidoFrame in, out;
+    if (setup_device_start(d, &op, &out) != FIDO_OK) return false;
+    bool done = send_msg(fd, OFFER, &out) &&
+                receive(fd, KEM, &in) && setup_device_step(op, &in, &out) == FIDO_OK &&
+                send_msg(fd, PROOF, &out) && receive(fd, TOUCH, NULL) &&
+                setup_device_confirm(op) == FIDO_OK && send_msg(fd, TOUCHED, NULL) &&
+                receive(fd, RECORD, &in) && setup_device_step(op, &in, &out) == FIDO_OK;
+    FidoStatus status = setup_device_finish(op);
+    return done && status == FIDO_OK && persist_device(d, store) && send_msg(fd, RECEIPT, &out);
+}
+\end{appcode}
+
+\textbf{处理本轮操作}\quad 一次 \code{device_start()} 对应一次 \code{device_finish_ex()}。两次 \code{device_step()} 分别处理绑定请求和命令。即使中途断开连接，也要检查 \code{changed}，保存已经变化的授权尝试次数。
+
+\begin{appcode}
+static bool device_request(Device *d, int fd, Store *store, bool enroll) {
+    DeviceOp *op = NULL;
+    FidoFrame in, out;
+    if (!receive(fd, START, NULL) || device_start(d, rp, enroll, &op) != FIDO_OK)
+        return false;
+    bool done = send_msg(fd, READY, NULL) &&
+                receive(fd, BIND_REQ, &in) && device_step(op, &in, &out) == FIDO_OK &&
+                send_msg(fd, BIND_REP, &out) &&
+                receive(fd, COMMAND, &in) && device_step(op, &in, &out) == FIDO_OK;
+    bool changed = false;
+    FidoStatus status = device_finish_ex(op, &changed);
+    /* Interrupted operations can also change the authorization attempt count. */
+    if (changed && !persist_device(d, store)) {
+        fputs("device storage failed\n", stderr);
+        return false;
+    }
+    return done && status == FIDO_OK && send_msg(fd, TOKEN_REPLY, &out);
+}
+\end{appcode}
+
+\clearpage
+{\large\bfseries 客户端进程如何取得挑战和提交响应\par}
+客户端在首次配置和后续认证时读取同一份设备指纹。函数 \code{setup_client()} 处理配置消息并核对回执。只有在认证器返回 \code{READY} 后，客户端才通知服务器创建会话。
+
+\begin{appcode}
+static bool run_client(int device, int server, bool enroll, bool dual, const uint8_t tb[32]) {
+    const char *pin = "123456";
+    uint8_t fp[32], sample[64] = {0};
+    FidoFrame challenge, response, result;
+    if (fido_init() != FIDO_OK) return false;
+    if (enroll && !receive(device, ISSUED, NULL)) return false;
+    if (!read_file("device.fp", fp, sizeof fp)) return false;
+    if (enroll && !setup_client(device, fp, pin)) return false;
+    if (!send_msg(device, START, NULL) || !receive(device, READY, NULL) ||
+        !send_msg(server, OPEN, NULL) || !receive(server, CHALLENGE_MSG, &challenge))
+        return false;
+
+    if (dual && !enroll) memset(sample, 0x03, sizeof sample);
+    Link link = {.fd = device};
+    FidoStatus rc = client_respond(rp, enroll, pin, fp, tb, dual ? sample : NULL,
+                                   dual ? sizeof sample : 0, &challenge,
+                                   exchange, &link, &response);
+    if (rc != FIDO_OK) {
+        send_msg(server, CANCEL, NULL);
+        if (link.error)
+            fprintf(stderr, "device %s failed, call %u\n", link.error, link.turn);
+        fprintf(stderr, "client_respond status=%d\n", (int)rc);
+        return false;
+    }
+    if (!send_msg(server, RESPONSE_MSG, &response) || !receive(server, RESULT, &result) ||
+        result.len != 1 || result.data[0] > 1) {
+        fputs("server result unknown\n", stderr);
+        return false;
+    }
+    return result.data[0] == 1;
+}
+\end{appcode}
+
+\textbf{设备回调}\quad 每次调用 \code{client_respond()} 使用新的 \code{Link}。若设备通道收发失败，客户端可凭 \code{turn} 和 \code{error} 定位出错的操作。
+
+\begin{appcode}
+typedef struct { int fd; unsigned turn; const char *error; } Link;
+\end{appcode}
+\begin{appcode}
+static FidoStatus exchange(void *ctx, const FidoFrame *in, FidoFrame *out) {
+    Link *link = ctx;
+    unsigned turn = link->turn++;
+    if (turn > 1) return FIDO_STATE;
+    if (!send_msg(link->fd, turn ? COMMAND : BIND_REQ, in))
+        link->error = "send";
+    else if (!receive(link->fd, turn ? TOKEN_REPLY : BIND_REP, out))
+        link->error = "receive";
+    return link->error ? FIDO_DENIED : FIDO_OK;
+}
+\end{appcode}
+
+\clearpage
+{\large\bfseries 服务器进程如何验证响应和发送回执\par}
+本例用 \code{server_new()} 创建一个独立账户。注册时账户为空，认证时按原参数创建对象并从 \code{account.state} 加载快照。多个账户共享站点的用法见第~\ref{sec:8.9} 节。
+
+\begin{appcode}
+static bool run_server(int fd, bool enroll, bool dual, const uint8_t tb[32]) {
+    Store store = {.path = "account.state"};
+    if (fido_init() != FIDO_OK || !open_key(&store, "account.key", enroll)) return false;
+    Server *s = server_new(rp, dual, dual ? 150 : 0);
+    if (!s) return false;
+    bool ready = enroll || load_account(s, &store);
+    bool ok = ready && server_request(s, fd, &store, enroll, tb);
+    FidoRecordInfo info;
+    if (ok && server_record_info(s, &info) == FIDO_OK)
+        printf("server counter=%" PRIu64 " version=%" PRIu64 "\n", info.counter, store.version);
+    server_free(s);
+    return ok;
+}
+\end{appcode}
+
+\textbf{结束会话}\quad \code{server_start()} 成功后，服务器等待客户端提交完整响应。若接收失败或收到 \code{CANCEL}，\code{receive()} 返回假，服务器用 \code{server_finish(op, NULL)} 取消会话。验证成功后先保存账户，再回送接受结果。
+
+\begin{appcode}
+static bool server_request(Server *s, int fd, Store *store, bool enroll, const uint8_t tb[32]) {
+    ServerOp *op = NULL;
+    FidoFrame challenge, response;
+    if (!receive(fd, OPEN, NULL) || server_start(s, tb, enroll, &op, &challenge) != FIDO_OK)
+        return false;
+    bool arrived = send_msg(fd, CHALLENGE_MSG, &challenge) &&
+                   receive(fd, RESPONSE_MSG, &response);
+    FidoStatus decision = server_finish(op, arrived ? &response : NULL);
+    if (!arrived) return false;
+    bool accepted = decision == FIDO_OK;
+    if (accepted && !persist_account(s, store)) {
+        fputs("account storage failed after acceptance\n", stderr);
+        return false;
+    }
+    FidoFrame result = {.len = 1, .data = {accepted}};
+    return send_msg(fd, RESULT, &result) && accepted;
+}
+\end{appcode}
+
+\textbf{回执丢失}\quad 客户端提交响应后未收到有效回执，输出 \code{server result unknown}。此时服务器可能已保存账户。注册中断后按第~\ref{reconcile} 节核对双方记录，再决定能否重新注册。
+
+\clearpage
+{\large\bfseries 快照文件的写入和恢复\par}
+\code{persist_device()} 和 \code{persist_account()} 分别用本端密钥和下一版本号生成快照。每个文件的前 8 字节为大端版本号，后接库输出的快照。
+
+\begin{appcode}
+static bool persist_device(Device *d, Store *store) {
+    size_t n = device_records_size(d);
+    uint8_t *buf = malloc(n);
+    bool ok = buf && device_save(d, store->key, store->version + 1, buf, n) == FIDO_OK &&
+              commit(store, buf, n);
+    free(buf);
+    return ok;
+}
+
+static bool persist_account(Server *s, Store *store) {
+    size_t n = server_blob_size();
+    uint8_t *buf = malloc(n);
+    bool ok = buf && server_save(s, store->key, store->version + 1, buf, n) == FIDO_OK &&
+              commit(store, buf, n);
+    free(buf);
+    return ok;
+}
+\end{appcode}
+
+\code{examples/roles_store.h} 中的 \code{commit()} 在同一目录写临时文件，同步后重命名，再同步目录。设备和账户各自提交，可能只有一端写入成功。
+
+\begin{appcode}
+static bool commit(Store *s, const uint8_t *blob, size_t n) {
+    uint64_t next = s->version + 1;
+    uint8_t header[8];
+    for (int i = 0; i < 8; ++i) header[i] = (uint8_t)(next >> (56 - 8*i));
+    char temp[] = ".snapshot-XXXXXX";
+    int fd = mkstemp(temp);
+    if (fd < 0) return false;
+    bool ok = write_all(fd, header, 8) && write_all(fd, blob, n) && fsync(fd) == 0;
+    if (close(fd) || !ok || rename(temp, s->path)) {
+        unlink(temp);
+        return false;
+    }
+    if (!sync_dir()) return false;
+    s->version = next;
+    return true;
+}
+\end{appcode}
+
+\textbf{恢复}\quad 认证器调用 \code{device_load()}，服务器调用 \code{server_load()}。各端先检查文件长度，读取版本号并跳过 8 字节文件头，再将本端密钥、版本号和快照传入恢复函数。加载失败时停止本次操作。
+
+\textbf{中断}\quad 程序启动时创建 \code{pending}，正常完成后删除。该文件仍在时，程序拒绝继续。先核对设备和账户的持久状态，见第~\ref{recovery} 节。
+
+\textbf{存储位置}\quad 示例将 \code{device.key}、\code{account.key} 和快照放在同一私有目录。恢复旧目录时，快照和版本号会一起回退。为识别旧快照，各端分别保管密钥，在独立的可信存储中维护版本号。
+
+\clearpage\section{功能测试与故障排查}
+\sub{三进程自动测试}\label{sec:10.1}
+在“源码”目录运行 \code{make test-ipc}。\code{tests/test_ipc.sh} 对每种模式分别测试正常认证、注册响应未提交和注册回执丢失，再检查超时清理和对端提前退出。全部通过时输出以下八行。
+\begin{sig}
+IPC single client passed
+IPC single drop passed
+IPC single drop-result passed
+IPC dual client passed
+IPC dual drop passed
+IPC dual drop-result passed
+IPC termination and timeout cleanup passed
+IPC early peer exit passed
+\end{sig}
+
+\sub{分角色注册中断测试}\label{ipccases}\label{sec:10.2}
+每个用例均按第~\ref{ipcdemo} 节新建目录并启动三端，保留 \code{dual} 参数，只替换表中指定的角色名。两次运行中，认证器都会输出 \code{device: credential saved}。
+
+\begingroup\small\centering
+\tabletitle{ipcinterrupt}{注册响应未提交与注册回执丢失时的终端输出}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
+替换方式 & 服务器结果 & 客户端结果\\\midrule
+\begin{tabular}[t]{@{}l@{}}终端三\\\code{client} 改为 \code{drop}\end{tabular} & 输出 \code{server: cancelled before response}，未收到完整响应，取消会话。 & 输出 \code{registration response not submitted}，按预设中断，退出码 0。\\[5pt]
+\begin{tabular}[t]{@{}l@{}}终端一\\\code{server} 改为\\\code{server-drop-result}\end{tabular} & 输出一次 \code{server_finish accepted=1}，随后不发送注册回执。 & 提示 \code{registration result unknown}，退出码 1。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{判断结果}\quad 第一例的退出码 0 表示客户端按预设中止，服务器尚未登记。第二例中服务器已登记，客户端却未收到回执。示例可用三端日志确认结果。应用按第~\ref{recovery} 节保存各端状态，再按第~\ref{reconcile} 节核对账户。
+
+\textbf{等待与清理}\quad \code{FIDO_IPC_TIMEOUT} 取值为 1 至 3600 秒，默认 60 秒。程序在连接、配置及每 32 轮交互时重设期限，超时以 124 退出。各进程退出时清理自己创建的文件。测试还会检查客户端是否保留了对端提前退出后遗留的管道。
+
+\textbf{三进程计时}\quad 在正常客户端命令末尾追加参数 \code{200}。预热 30 次认证后记录 200 次。每次从发出 \code{START} 计时至收到 \code{RESULT}，按 \code{ipc_ns,序号,纳秒} 输出，序号从 0 开始。
+
+\newtopic{功能测试项目}\label{sec:10.3}
+在“源码”目录运行 \code{make test}，按表~\ref{tab:tests} 所列顺序执行七项测试。每项测试的源文件位于 \code{tests/}，文件名为程序名加 \code{.c}。用 CTest 执行测试见第~\ref{cmakebuild} 节。
+
+\begingroup\small\centering
+\tabletitle{tests}{功能测试项目与通过条件}
+\renewcommand{\arraystretch}{1.21}\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+测试程序 & 测试内容 & 通过条件\\\midrule
+\code{test_provision} & 首次配置 & 五条消息合计 2448 字节。写入后回执验证失败返回 \code{FIDO_UNCONFIRMED}，重复配置返回 \code{FIDO_STATE}。\\
+\code{test_tempo} & 绑定消息 & 请求编码及派生结果与随附测试向量一致。\\
+\code{test_kem} & 参数组 & 512、768、1024 均通过跨库向量比对。\\
+\code{test_flow} & 本地流程 & 两种模式下均能注册并在恢复快照后认证。重复注册返回 \code{FIDO_STATE}，消息长度与当前参数组一致。\\
+\code{test_ctap} & 本地授权 & 拒绝只含三个字符的 PIN，接受由四个汉字组成的 PIN。同一次绑定只能生成和验证一次认证标签。\\
+\code{test_webauthn} & 凭据与特征 & 核对位序、距离和阈值边界，两种模式均拒绝重复验证。\\
+\code{test_records} & 多账户 & 凭据可查询、清理和复用，恢复快照后可分角色认证。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{成功输出}\quad 全部通过时，\code{make test} 以 0 退出，终端显示以下结果。
+
+\begin{sig}
+Authenticated ML-KEM PIN setup and receipt handling passed
+TEMPO v1 independent transcript passed
+ML-KEM 512/768/1024 cross-library vectors passed
+Public API integration passed
+TEMPO and single-command authorization passed
+Single-factor WebAuthn passed
+Two-factor WebAuthn passed
+Shared site, multiple credentials, role interfaces and counter recovery passed
+\end{sig}
+
+\code{test_webauthn} 分别输出单因子和双因子的测试结果。本地用例见附录~\ref{auxcases}。
+
+\newtopic{测试结果与验收条件}\label{acceptance}
+在交付根目录运行 \code{sh 验收.sh}。成功时退出码为 0。数据复测取决于输入文件和 \code{DATA_DIR} 的设置。
+\begingroup\small\centering
+\tabletitle{checks}{验收脚本的执行顺序及核查依据}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+阶段 & 核查依据\\\midrule
+归档校验 & 校验 \code{results/SHA256SUMS} 与 \code{tools/versions/} 中的测量、交付源码清单。\\[3pt]
+功能与示例 & \code{make test} 的七项检查及四个本地示例均正常退出。辅助接口及示例见附录~\ref{auxiliary}。\\[3pt]
+参数切换 & \code{test-build} 连续切换 512、768、1024、512、768、1024、512，逐次核对恢复示例的消息长度。\\[3pt]
+三进程 & \code{test-ipc} 验证两种模式各三条流程，另查超时、终止和提前退出。\code{test-restart} 核对两种模式各一次注册及两次重启认证。\\[3pt]
+验收计时 & \code{benchmark} 生成 \code{build/repeat.csv}。每种模式轮次为 0 至 999。脚本检查列名、各阶段耗时、文件摘要及归档对照环境。\\[3pt]
+可选数据复测 & 指定非空 \code{DATA_DIR}，或本地 \code{data/} 中出现任一预期均值或特征文件时，执行 \code{test-data} 和 \code{verify-bio}。输入不齐时检查失败。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{核对日志}\quad 未指定数据目录且本地没有输入时，脚本输出第一行，跳过两项数据复测。第二行汇总功能、三进程、重启和计时结果。
+\begin{sig}[fontsize=\footnotesize]
+No local feature inputs. Set DATA_DIR to enable both dataset tests.
+Functional tests and both IPC and restart modes passed. 1000 runs per mode in build/repeat.csv.
+\end{sig}
+
+复测成功时，\code{features.csv} 与归档一致，五组距离直方图均匹配。详见第~\ref{dataoutput} 节。
+
+\textbf{单独运行 Python 测试}\quad 在“源码”目录执行以下命令，检查凭据参数选择、环境记录和计时数据校验。这 17 项测试独立于验收脚本，全部通过时显示 \code{OK}。
+
+\begin{sig}
+python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+\end{sig}
+
+\textbf{性能评估}\quad 验收脚本为每种模式计时 1,000 轮。分批主实验、对照实验和报告重建步骤见第~\ref{perfbuild} 节。
+
+\newtopic{常见故障及排查方法}\label{sec:10.5}
+构建失败时，先查第一条错误消息，再核对执行目录、构建工具和参数组。运行时的状态码见第~\ref{status} 节。
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.17}\tabletitle{1431}{常见故障的原因与处理方法}
+\begin{tabularx}{.99\linewidth}{@{}>{\raggedright\arraybackslash}p{3.55cm}>{\raggedright\arraybackslash}p{3.8cm}X@{}}\toprule
+故障现象 & 可能原因 & 检查与处理\\\midrule
+找不到 CMake & 未安装或终端搜索路径不包含工具目录 & 按第~\ref{buildenv} 节检查工具路径和版本。Make 也需要 CMake 编译依赖。\\[4pt]
+缓存路径与当前源码不匹配 & 复制了旧工程的构建目录 & 先保留复测数据，使用不含旧 \code{build/} 的新副本重新配置。第三方依赖也须在新路径下生成。\\[4pt]
+找不到静态库 & 依赖构建中断，或选错了输出目录 & 在源码目录执行 \code{make deps} 检查归档和依赖。按第~\ref{cmakebuild} 节区分 Make 与 CMake 产物。\\[4pt]
+链接时提示符号未定义 & 依赖库缺失或顺序不符 & 参照第~\ref{integration} 节核对静态库顺序、线程库和数学库，或直接链接 CMake 的 \code{fido} 目标。\\[4pt]
+切换参数后消息长度不符 & 链接了旧库，或测试和库的参数不同 & 按第~\ref{buildmake} 节重新传入选项，用 \code{--profile} 确认参数组后重启三端。\\[4pt]
+启动时报目录错误 & 路径不同或目录已被使用 & 按第~\ref{ipcdemo} 节用当前用户新建私有目录。三端使用同一条绝对路径。\\[4pt]
+三端连接超时 & 对端未启动或提前退出 & 检查角色名、模式和就绪输出。关闭剩余进程，用新目录重试。\\[4pt]
+配置返回状态 2 & 设备已配置、正忙或尚未发行 & 新设备用 \code{device_issue()} 发行。已配置的设备按第~\ref{sec:8.1} 节继续注册或认证。\\[4pt]
+认证返回状态 5 & 消息传输、授权、特征比对或响应验证失败 & 根据最后收到的消息和第~\ref{callerrors} 节判断中断位置。\\[4pt]
+快照加载失败 & 参数、版本、密钥或站点配置不一致 & 检查缓冲区长度、对象类型和版本，核对服务器标识符、模式与阈值。\\[4pt]
+生成报告时找不到 CSV & 缺少复测数据 & 用 \code{make dual-archive} 读取归档。复测见第~\ref{perfbuild} 节。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+在“源码”目录单独复查三进程交互。Make 用户运行 \code{make test-ipc}，CMake 用户执行下列命令。
+\begin{sig}
+ctest --test-dir build/cmake -R '^ipc$' --output-on-failure
+\end{sig}
+
+\newtopic{性能复测与报告生成}\label{perfbuild}
+\textbf{分批计时}\quad 在“源码”目录执行 \code{make roles-timing}，三组参数的三进程注册和认证计时写入 \code{build/roles/}。再执行 \code{make dual-timing}，每组测六批，每批预热 30 轮、记录 200 轮。
+
+本地组合流程每轮新建设备和账户，依次完成配置、注册和认证。独立认证仅测已注册账户。注册与认证使用两份汉明距离为 128 位的合成特征，匹配阈值为 150 位。
+
+\begingroup\small\centering
+\tabletitle{1461}{双因子主实验文件（位于 \code{build/dual/}）}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+文件 & 内容与统计方法\\\midrule
+\code{combined.csv} & 共 3,600 条记录。注册、认证各自累加四个阶段的时间。认证器和服务器时间已包含在内。\\
+\code{web.csv} & 共 18 条批次记录。总时间除以会话数和 1000，得到单次认证的平均运行时间（微秒）。\\
+\code{ipc.csv} & 默认参数下的六批三进程认证，每批记录 200 次。\\
+\code{meta.json} & 测试环境、执行顺序、消息及快照长度、源码摘要及三份 CSV 的校验值。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{验收与对照计时}\quad \code{make benchmark} 将两种模式各 1,000 轮的记录写入 \code{build/repeat.csv}。\code{make timing} 生成三组参数的配对和独立认证对照数据，\code{make signatures} 采集八组签名对照。各组对照与主实验分开统计。
+
+\begingroup\small\centering
+\tabletitle{1473}{报告重建与复测命令}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+命令 & 输入与输出\\\midrule
+\code{make dual-archive} & 读取归档的分批、三进程和对照记录及距离直方图，生成双因子报告源文件。\\
+\code{make dual-pdf} & 编译 \code{build/dual-performance.tex}，生成同名 PDF。\\
+\code{make dual-reproduce} & 测试、计时、比对特征并生成报告。需第~\ref{datadir} 节的授权数据。\\
+\code{make archive}、\code{make pdf} & 依次执行，从归档重建两份报告，无需原始特征。\\
+\code{make report} & 用 \code{build/} 下的分批、三进程、验收、对照及特征记录生成两份报告源文件。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+统计需 Python 3.8 或更高版本，排版需 XeLaTeX、ctex 和 pgfplots。重建与复测使用相同的文件名，如需比较，先另存报告。
+\begin{sig}
+make dual-archive && make dual-pdf
+\end{sig}
+
+\newtopic{生物特征数据复测}\label{datacheck}
+\code{tests/benchmark/bio.c} 从指定数据目录读取五组特征和逐维均值。仅统计至少有五个样本的身份。前四个样本的逐维平均值作为参考，第五个样本用于认证。
+
+每一维大于 \code{expect_all_CASIA.txt} 中对应均值时取 1，否则取 0。程序用 \code{bio_set()} 写入各位，再用 \code{bio_distance()} 统计同一身份与不同身份样本之间的汉明距离。逐维均值用于量化，站点阈值用于判断距离是否合格。
+
+\sub{数据目录与执行命令}\label{datadir}
+在“源码”目录运行。准备获准使用的均值和五份特征文件。文件前缀分别为 \code{lfw}、\code{cfp}、\code{cmupie}、\code{colorferetfafb}、\code{facescrub}。
+
+\textbf{本地压缩输入}\quad \code{data/} 下放置 \code{expect_all_CASIA.txt} 和五份 \code{<前缀>_features.txt.gz}。以下命令先校验摘要，再解压至 \code{build/data/}。
+\begin{sig}
+make test-data verify-bio
+\end{sig}
+
+\textbf{独立目录}\quad 将 \code{DATA_DIR} 设为数据目录的绝对路径。均值文件放在该目录下，五份 \code{<前缀>_features.txt} 放在其子目录 \code{datasets_npy/} 中。程序直接读取解压文件，跳过压缩包校验。第一行核对数据，第二行执行完整复测。
+\begin{sig}
+make DATA_DIR=/path/to/data test-data verify-bio
+make DATA_DIR=/path/to/data dual-reproduce
+\end{sig}
+
+\sub{输出文件与结果判断}\label{dataoutput}
+\code{make test-data} 对同一身份的参考与样本分别执行分角色流程和本地对照流程，以距离不超过 150 位为通过条件。各组的 \code{mismatches} 应为 0，\code{build/features.csv} 须与归档一致。
+
+\code{make verify-bio} 先运行 \code{make bio}，再逐字节核对 \code{build/distances.csv} 与归档。每组距离覆盖 0 至 512 位。\code{same} 和 \code{other} 分别统计同人与异人配对。成功时输出 \code{All five distance histograms match.}\par
+特征、均值及其解压副本应与复测结果分开保管。
+
+\newtopic{多账户测试与独立 WebAuthn 计时}\label{sec:10.10}
+
+\textbf{多账户测试}\quad 在“源码”目录执行 \code{make test}，用 \code{./build/test_records} 单独复测。程序在同一站点创建两个账户，分别使用同一设备上的两个凭据位置，验证分角色流程和本地对照流程。注册时，生成响应前取消不写入凭据，生成后提交失败则保留凭据。认证响应丢失或特征比对失败时，设备保留新计数，服务器计数不变。程序连续三轮恢复快照并核对双方计数。验收直接读取随附的对照向量。512 参数组由 \code{tests/fixture512.cjs} 生成向量，768 和 1024 由 \code{tests/fixtures.py} 生成。
+
+\textbf{切换凭据参数组}\quad \code{make matrix} 依次以 ML-KEM-512、768、1024 运行七项测试和四个本地示例，并按原构建参数再运行一次。设备首次配置与 TEMPO 绑定仍使用 ML-KEM-768。
+
+\textbf{单独测量 WebAuthn}\quad 在“源码”目录任选一条命令。第一条只测已注册账户的 WebAuthn 认证。第二条同时测量独立认证和含 CTAP 绑定、命令授权的组合流程。
+
+\begin{sig}
+make webauthn
+make timing
+\end{sig}
+
+独立计时从服务器生成挑战开始，到验证响应结束。双因子模式包含特征加密、解密与距离比对。每组参数下，两种模式分别预热 30 轮，再各测 1000 轮。每行的三方耗时之和等于总耗时，单位为纳秒。
+
+\textbf{核对输入文件}\quad 以 768 参数组为例，\code{build/web768.csv} 记录独立认证，\code{build/mlkem768.csv} 记录组合流程。验收记录为 \code{build/repeat.csv}，归档记录为 \code{results/raw.csv}。双因子组合对照和验收记录均用距离为 0 的合成特征，独立认证对照采用距离为 128 位的合成特征。
+
+上述对照及验收计时文件各配有同名的 \code{.meta} 文件，记录参数、消息长度、系统、架构、处理器、内存、编译选项、时钟及 CSV 摘要。另用 \code{make signatures} 测量签名对照。重建时核对源码摘要及计时文件，并交叉检查五组直方图和流程结果。校验不符时，按提示重新生成相应数据，或从同一归档恢复配套文件。
+
+\textbf{分步复测双因子性能}\quad 按顺序逐条执行，待上一项计时结束再启动下一项。若使用独立数据目录，按第~\ref{datadir} 节替换数据核对命令。
+\begin{sig}
+make roles-timing
+make dual-timing
 make benchmark
+make timing
+make signatures
+make test-data verify-bio
+make dual-report && make dual-pdf
 \end{sig}
-make 生成静态库 \code{build/libfido.a}。make test 执行 CPace 向量、PIN 授权和设备凭据测试。LFW 用例读取人脸特征和 CASIA 均值。make benchmark 运行三方注册及认证，写入 build/repeat.csv。
-\sub{集成到现有 C 工程}
-将 include 加入头文件搜索路径，包含 \code{fido.h} 并链接上述静态库。应用还须链接 Makefile 中 LDLIBS 列出的依赖。令牌 PIN 授权接口见 \code{ctap.h}，设备凭据及生物匹配接口见 \code{webauthn.h}。tests 目录中的程序单独构建。
-进程启动时先检查 \code{sodium_init()} 的结果是否非负，再调用 \code{OQS_init()}。退出前销毁设备密钥，清理应用持有的秘密缓冲区，在最后一次 OQS 调用结束后执行 \code{OQS_destroy()}。
-\page{初始化服务器与配置设备}
-\sub{init\_server}
+
+\clearpage
+\appendix
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\section{本地模拟与测试工具}\label{auxiliary}
+\sub{使用范围与示例入口}\label{auxguide}
+本地测试程序将设备和账户放在同一进程中，便于逐步核对注册、认证前后的凭据和计数器。
+
+\textbf{辅助接口}\quad \code{include/fido.h} 声明了两个本地测试函数。\code{transact()} 串联注册或认证的各个步骤，\code{transact_ex()} 还可返回操作进度。示例、功能测试和性能程序共用这两个函数。
+
+\begingroup\small\centering
+\tabletitle{auxcommands}{在“源码”目录运行的本地示例与测试}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{.98\linewidth}{@{}llX@{}}\toprule
+命令 & 源文件 & 观察结果\\\midrule
+\code{make demo} & \code{examples/single.c} & 单因子注册与认证，输出 \code{status=0}。\\
+\code{make dual} & \code{examples/dual.c} & 双因子注册与认证，输出 \code{status=0}。\\
+\code{make restore} & \code{examples/restore.c} & 单因子恢复后认证，输出 \code{restore: status=0} 和回调字节数。\\
+\code{make recover} & \code{examples/recover.c} & 核对各类中断后的凭据状态并验证恢复。\\
+\code{make test} & \code{tests/test_flow.c} 等 & 执行包含本地注册、认证在内的七项功能测试。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\begingroup\small\centering
+\tabletitle{auxnav}{按测试目的查阅附录}
+\begin{tabularx}{.98\linewidth}{@{}lXr@{}}\toprule
+小节 & 内容 & 页码\\\midrule
+\ref{auxsetup} & 模拟首次配置，检查回执 & \pageref{auxsetup}\\
+\ref{localapi} & 调用 \code{transact()} 完成注册和认证 & \pageref{localapi}\\
+\ref{auxprogress} & 用 \code{transact_ex()} 记录状态变化 & \pageref{auxprogress}\\
+\ref{auxtransport} & 安装传输回调，统计字节数 & \pageref{auxtransport}\\
+\ref{auxrestore} & 在内存中保存和恢复快照 & \pageref{auxrestore}\\
+\ref{auxtime} & 读取本地分阶段耗时 & \pageref{auxtime}\\
+\ref{auxcases} & 复测本地接口并判断中断位置 & \pageref{auxcases}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{测量范围}\quad 本地字节数按传输回调收到的消息统计，分阶段计时不含三进程通信的往返开销。三进程认证计时见第~\ref{ipccases} 节。
+\newtopic{本地配置辅助函数}\label{auxsetup}
+\code{provision()} 用于本地首次配置。设备须已发行、空闲且尚未配置。分角色配置见第~\ref{sec:8.3} 节。
 \begin{sig}
-bool init_server(Server *s, const char *rp,
-                 bool dual, unsigned threshold);
+FidoStatus provision(Device *d,
+                     const uint8_t trusted_fingerprint[32],
+                     const char *client_pin);
 \end{sig}
-初始化账户记录，计算站点名称的 BLAKE2b-256 摘要。此函数会重置已有记录，应用仅应在新建账户时调用。
 
-{\small\begin{tabularx}{\linewidth}{llX}\toprule
-参数 & 方向 & 约束及语义 \\ \midrule
-s & 输出 & 由调用方分配的 Server。初始化失败时丢弃本次输出。 \\
-rp & 输入 & 非空站点字符串。按原始字节计算摘要，不执行大小写转换或域名规范化。 \\
-dual & 输入 & 本协议传 \code{true}。 \\
-threshold & 输入 & 有效范围为 0 至 512。默认实验取 150，等于阈值时接受。 \\
-\bottomrule\end{tabularx}}\par
+\begingroup\small\centering
+\tabletitle{922}{首次配置接口参数}
+\begin{tabularx}{.92\linewidth}{@{}llX@{}}\toprule
+参数 & 方向 & 约束与用途\\\midrule
+\code{d} & 输入输出 & 由 \code{device_issue()} 返回的认证器对象。\\
+\code{trusted_fingerprint} & 输入 & 从可信设备登记记录取得的 32 字节配置公钥指纹。\\
+\code{client_pin} & 输入 & 以空字符结尾的 UTF-8 字符串，至少含 4 个 Unicode 标量值，编码长度至多为 63 字节，不含结尾空字符。\\\bottomrule
+\end{tabularx}\par\endgroup
 
-返回 true 表示初始化完成。空站点、阈值超过 512 或所需密钥生成失败时返回 false。双因子模式在此生成服务器加密密钥对，必须跨注册和认证保存。
-\sub{provision}
+\textbf{调用示例}
+
+发行时，将 \code{device_issue()} 输出的指纹写入独立的可信记录。配置时读取目标设备的指纹 \code{fp}，连同用户输入的 \code{pin} 一起传入。
 \begin{sig}
-bool provision(Device *device, const char *pin);
+FidoStatus rc = provision(d, fp, pin);
 \end{sig}
-首次使用前将 Device 全部置零。该函数依次生成令牌启动密钥、构造客户端设置请求并在令牌端验证请求。成功后令牌保存 PIN 摘要，设备尚未注册到站点。
+指纹和 PIN 缓冲区由调用方管理。函数返回后清除临时 PIN。
 
-\textbf{返回值。}首次设置成功返回 true。设备已配置、PIN 格式错误、密钥生成或加密验证失败时返回 false。对已配置设备重复调用不会执行 PIN 更新。
+\begingroup\small\centering
+\tabletitle{940}{单进程配置函数 provision() 的返回值与设备状态}
+\begin{tabularx}{.92\linewidth}{@{}lX@{}}\toprule
+返回值 & 结果及后续操作\\\midrule
+\code{FIDO_OK} & 设备已写入配置，客户端已验证回执。可开始注册。\\
+\code{FIDO_ARGUMENT} & 参数指针为空或 PIN 编码、长度不符合要求。\\
+\code{FIDO_STATE} & 设备正忙、尚未发行或已经配置。\\
+\code{FIDO_INTERNAL} & 配置句柄分配失败，尚未写入设备。\\
+\code{FIDO_PRESENCE} & 用户未确认设置，设备尚未写入配置。\\
+\code{FIDO_DENIED} & 写入前的传输、设备身份验证或配置记录校验失败。\\
+\code{FIDO_UNCONFIRMED} & 设备已写入配置，客户端未收到有效回执。保留设备对象，使用所设 PIN 发起注册以核实配置。重复配置将返回 \code{FIDO_STATE}。\\\bottomrule
+\end{tabularx}\par\endgroup
 
-\textbf{所有权。}调用方管理 PIN 字符串的存储。即使设置失败，令牌也可能已经持有启动密钥。放弃该对象时调用 \code{destroy_token}。禁止把已配置 Device 做浅复制后分别销毁。
-\page{组合注册与认证接口}
-\sub{transact}
+\newtopic{单进程注册与认证}\label{localapi}
+测试程序将账户 \code{s} 和设备 \code{d} 传给 \code{transact()}。需要跟踪状态变化时，改用附录~\ref{auxprogress} 的 \code{transact_ex()}。
 \begin{sig}
-bool transact(Server *server, Device *device, const char *rp,
-              const char *pin, const byte tb[32], bool enroll,
-              const byte *feature, Timings *times);
+FidoStatus transact(Server *s, Device *d, const char *rp,
+                    const char *pin, const uint8_t *channel,
+                    size_t channel_len, bool enroll,
+                    const uint8_t *feature, size_t feature_len,
+                    Timings *times);
 \end{sig}
-每次调用发起一次新会话。服务器生成挑战后，客户端和令牌进行 CPace 绑定。令牌先验证命令标签，再处理设备应答。服务器完成验证后，函数才将设备临时凭据提交到 Device。
 
-{\small\begin{tabularx}{\linewidth}{llX}\toprule
-参数 & 方向 & 调用方责任 \\ \midrule
-server & 输入输出 & 传入成功初始化的账户记录，认证时必须已注册。 \\
-device & 输入输出 & 传入已配置的设备。认证时沿用注册时的同一份状态。 \\
-rp & 输入 & 与初始化使用的站点字符串逐字节一致。 \\
-pin & 输入 & 本次授权使用的 UTF-8 字符串。参见第 6 页格式要求。 \\
-tb & 输入 & 恰好 32 字节的通道绑定值。测试以随机值模拟，实际接入由可信通道提供。 \\
-enroll & 输入 & true 表示注册，false 表示认证。已有注册记录时不能再次注册。 \\
-feature & 输入 & 指向 64 字节特征的只读指针。 \\
-times & 可选输出 & 传 NULL 可忽略计时；否则提供可写的 Timings。 \\
-\bottomrule\end{tabularx}}\par
+\begingroup\small\centering
+\tabletitle{961}{注册和认证接口参数}
+\begin{tabularx}{.92\linewidth}{@{}llX@{}}\toprule
+参数 & 方向 & 约束与用途\\\midrule
+\code{s}、\code{d} & 输入输出 & 空闲的账户对象和已配置的认证器对象。\\
+\code{rp} & 输入 & 与创建站点时一致的服务器标识符。\\
+\code{pin} & 输入 & 本次操作的 PIN，格式见第~\ref{sec:8.3} 节。\\
+\code{channel} & 输入 & 应用程序提供的当前连接的令牌绑定状态。\\
+\code{channel_len} & 输入 & 令牌绑定状态的长度，固定为 32 字节。\\
+\code{enroll} & 输入 & \code{true} 表示注册，\code{false} 表示认证。\\
+\code{feature} & 输入 & 注册传入参考特征 \code{ref}，认证传入当前样本 \code{probe}。\\
+\code{feature_len} & 输入 & 固定为 64 字节。每字节高位在前，见第~\ref{bioapi} 节。\\
+\code{times} & 输出 & 可选计时结果，传 \code{NULL} 可省略输出。\\\bottomrule
+\end{tabularx}\par\endgroup
 
-\sub{结果与状态}
-返回 true 代表本次请求已获服务器接受。注册成功时双方计数器均为零。认证成功时服务器记录令牌返回的新计数器。调用方根据布尔结果决定是否继续业务操作。
+\textbf{令牌绑定状态}\quad 从当前受保护的连接读取 32 字节的 \code{tb}，通过 \code{channel} 传入。更换连接后重新读取。
 
-返回 false 表示操作未完成。若挑战创建即失败，times 可能保持调用前的值。后续失败也可能产生局部计时，因此性能统计只收录成功事务。失败重试须发起新会话。设备的 WebAuthn 凭据使用临时副本，失败时丢弃；CTAP 的一次性绑定不会回滚。
-\page{数据结构、缓冲区与生命周期}
-\sub{长期状态}
-
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-类型或字段 & 写入者及生命周期 \\ \midrule
-Device.authorization & 包含启动密钥句柄、65 字节公钥、16 字节 PIN 摘要和短期绑定。由 PIN 授权模块管理。 \\
-Device.device & Authenticator 保存站点摘要、账户标识、凭据标识、私钥与计数器。另保存 64 字节掩码。 \\
-Server & 持有凭据公钥与账户对应关系。还持有服务器密钥及加密注册模板。 \\
-Session & 仅在一轮注册或认证中有效。保存 owner 指针、通道绑定、挑战和封装密钥。不得跨会话复用其中的秘密。 \\
-\bottomrule\end{tabularx}}\par
-
-\sub{一次性消息}
-Challenge 含站点摘要、账户标识和挑战，各 32 字节。认证附带 Kyber 密文。Response 含账户和凭据标识、42 字节认证器数据、64 字节客户端数据及 proof。注册时 proof 保存公钥，认证时只读前 32 字节作为 MAC。本模式还使用 32 字节随机数及固定长度的 box。
-\sub{Timings 字段}
-
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-字段 & 含义，单位为纳秒 \\ \midrule
-challenge & 函数入口至服务器完成挑战，包括会话初始化。 \\
-bind & 发起绑定到两端各自计算绑定值。 \\
-response & 客户端准备、授权标签、令牌处理和应答组装。 \\
-verify & 服务器验证、状态提交及临时内存清理。 \\
-token & 在上述各阶段内累计的令牌运算时间。 \\
-server & 挑战创建时间加服务器验证时间。 \\
-\bottomrule\end{tabularx}}\par
-
-总时长为前四项之和。最后两项与前四项重叠，不能重复相加。客户端及调度时间按总时长减去 token 与 server 计算。
-
-\page{令牌启动与 PIN 设置}
+\textbf{注册}\quad 所选凭据位置和账户均未登记凭据时设置 \code{enroll=true}。成功后，认证器保存私钥和盲化因子，服务器登记公钥与参考特征密文，双方的认证计数初始化为 0。
 \begin{sig}
-bool token_reboot(Token *token);
-bool setup_request(const byte server[65], const char *pin, Setup *msg);
-bool setup(Token *token, const Setup *msg);
-void destroy_token(Token *token);
+rc = transact(s, d, rp, pin, tb, 32, true, ref, 64, NULL);
 \end{sig}
-\sub{启动与释放}
-首次调用前将 Token 清零。\code{token_reboot} 生成本轮 P-256 密钥对，成功返回 true。重启保留已有 PIN 配置，旧绑定失效。公钥变化后客户端应重新读取公钥。结束使用时调用 \code{destroy_token} 释放密钥并清除状态。不要浅拷贝含密钥句柄的 Token。
-\sub{生成设置请求}
-\code{setup_request} 的 server 参数指向令牌启动公钥，采用 65 字节未压缩点编码。此处的公钥属于令牌 T。pin 是合法 UTF-8 字符串，至少四个码点，最多 63 字节，不计结束符。调用方负责统一字符规范化方式，接口按原始字节处理。
 
-{\small\begin{tabularx}{\linewidth}{lrX}\toprule
-Setup 成员 & 字节 & 内容 \\ \midrule
-\code{public_key} & 65 & 本次设置使用的客户端临时公钥。 \\
-encrypted & 64 & PIN 尾部补零至 64 字节后的 AES-256-CBC 密文。 \\
-tag & 32 & 对 encrypted 计算的 HMAC-SHA256。 \\
-\bottomrule\end{tabularx}}\par
-
-\sub{提交请求}
-仅在请求生成成功后将 msg 交给 \code{setup}。令牌必须已经启动且尚未配置。令牌核验标签，解密后检查 PIN 和补零，成功时保存 SHA-256 摘要的前 16 字节并置 configured。重复设置返回 false。此接口不支持修改已配置的 PIN。
-
-首次设置需要可信的公钥传递路径。双方从 ECDH 结果通过 HKDF-SHA256 分别派生认证和加密密钥。零初始向量与每次请求生成临时密钥的约定配套使用。
-\page{CPace 绑定与单次命令授权}
+\textbf{认证}\quad 所选位置与账户已有对应凭据时设置 \code{enroll=false}。认证器生成响应时递增计数，服务器验证成功后更新计数。
 \begin{sig}
-bool bind_start(Client *client, const char *pin, const byte server[65]);
-bool bind_token(Token *token, const Request *request, byte reply[32]);
-bool bind_finish(Client *client, const byte reply[32]);
-bool auth(Client *client, const byte *message, size_t len, byte tag[32]);
-bool validate(Token *token, const byte *message, size_t len,
-              const byte tag[32]);
+rc = transact(s, d, rp, pin, tb, 32, false, probe, 64, NULL);
 \end{sig}
-\sub{交换顺序}
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-调用 & 成功时的输出与状态 \\ \midrule
-\code{bind_start} & 清除旧 Client 状态。以 PIN 和令牌当前公钥生成 request，其中 sid、share 各 32 字节。客户端进入 pending。 \\
-\code{bind_token} & 读取客户端 request，替换令牌旧绑定，输出 32 字节 reply。要求令牌已启动且已设置 PIN。 \\
-\code{bind_finish} & 只允许正在等待响应的 Client 调用。消耗 pending，成功后置 bound。 \\
-auth & 读取 message 的前 len 字节，将标签写入 tag，随后清除客户端绑定。 \\
-validate & 用令牌绑定核验相同字节串和标签。无论核验结果如何均清除令牌绑定。 \\
-\bottomrule\end{tabularx}}\par
+\textbf{失败处理}\quad 必填指针为空、长度或模式参数错误时返回 \code{FIDO_ARGUMENT}。绑定阶段发现 PIN 格式错误时返回 \code{FIDO_DENIED}。本地测试与中断状态见附录~\ref{auxcases}，状态码见第~\ref{status} 节。
 
-\sub{如何解释返回值}
-双方完成绑定仅说明各自算出了密钥。PIN 输入不同也可能完成这三个步骤。只有 validate 返回 true 才允许处理该条命令。下一条命令必须重新绑定。服务器对业务请求另行作出决定。
-
-\sub{异常退出}
-中断时清除客户端标量及绑定，放弃未发送的标签。下一轮从新的 sid 开始。同一 Token 只能维持一个绑定，同时发起两轮会使先前的绑定失效。不要记录 PIN、标量、共享密钥或完整状态结构体。
-\page{创建挑战与生成设备应答}
+\newtopic{操作进度与中断恢复}\label{auxprogress}
+\textbf{操作进度}\quad \code{transact_ex()} 比 \code{transact()} 多一个输出参数 \code{progress}。传入有效指针时，函数先清零各字段，再按执行进度更新。传 \code{NULL} 可省略进度输出。
 \begin{sig}
-bool begin(Server *s, Session *session, const byte tb[32], bool enroll);
-bool respond(Authenticator *a, const char *rp, const byte server_pk[PK],
-    const Challenge *c, const byte tb[32], bool present,
-    const byte *feature, Response *out);
-typedef bool (*Authorize)(void *ctx, const byte *command, size_t len);
-bool respond_authorized(Authenticator *a, const char *rp,
-    const byte *server_pk, const Challenge *c, const byte *tb,
-    bool present, const byte *feature, Response *out,
-    Authorize fn, void *ctx, uint64_t *token_ns);
+typedef struct {
+    bool device_committed, server_received, server_accepted;
+    bool device_state_changed;
+} FidoProgress;
+
+FidoStatus transact_ex(Server *s, Device *d, const char *rp,
+    const char *pin, const uint8_t *channel, size_t channel_len,
+    bool enroll, const uint8_t *feature, size_t feature_len,
+    Timings *times, FidoProgress *progress);
 \end{sig}
-\sub{输入与输出}
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-参数 & 调用约定 \\ \midrule
-s, session & 账户记录与清零的会话对象。begin 成功后从 session.challenge 读取挑战。保持 s 的地址稳定，直至验证结束。 \\
-tb, enroll & 双方提供同一通道绑定值。注册取 true，认证取 false。账户状态与操作不符时 begin 失败。 \\
-a, rp, \code{server_pk} & 认证器状态、与服务器一致的站点字符串、服务器公钥。公钥缓冲区长 PK 字节。 \\
-c, present & 本轮挑战及在场确认结果。present 必须由可信的在场检查产生。 \\
-feature, out & 指向 64 字节特征的只读指针。成功时从 out 读取完整应答。 \\
-fn, ctx, \code{token_ns} & 授权函数、透传上下文及可选计时累加器。需要独立计时时先将累加器清零。 \\
-\bottomrule\end{tabularx}}\par
+\begingroup\small\centering
+\tabletitle{progress}{单进程调用返回时的进度标志}
+\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule
+字段 & 为真时的含义\\\midrule
+\code{device_committed} & 设备在内存中写入凭据或递增了认证计数。\\
+\code{server_received} & 完整响应已传给服务器验证。\\
+\code{server_accepted} & 服务器验证通过，账户记录已在内存中更新。\\
+\code{device_state_changed} & 设备已写入凭据、递增计数，或授权尝试次数与本轮开始时不同。\\\bottomrule
+\end{tabularx}\par\endgroup
 
-\sub{授权回调}
-回调在调用期间同步读取 command 的 len 个字节，禁止留存临时地址。返回 false 终止应答。组合层用回调连接 auth 和 validate。普通 respond 省略回调，成功时直接更新认证器。自行拆分调用时应保存工作副本，收到服务器接受结果后再提交。
-\page{服务器验证与状态提交}
+\textbf{注册调用后的快照处理}\quad 下例沿用附录~\ref{auxrestore} 的单凭据设备、独立账户和缓冲区，\code{dg}、\code{sg} 为本次拟写入的版本号，\code{ref} 是 64 字节参考特征。先检查变化标志，再处理注册返回值。
 \begin{sig}
-bool verify(Server *s, Session *session, const Response *r);
+FidoProgress p;
+FidoStatus rc = transact_ex(s, d, rp, pin, tb, 32, true,
+                            ref, 64, NULL, &p);
+FidoStatus ds = FIDO_OK, ss = FIDO_OK;
+if (p.device_state_changed)
+    ds = device_save(d, dk, dg, db, dn);
+if (p.server_accepted)
+    ss = server_save(s, sk, sg, sb, sn);
 \end{sig}
-s 必须是创建挑战的原账户对象，session 必须仍在等待应答。r 指向本轮成功生成的 Response。返回 true 表示服务器已更新账户记录。返回 false 时不得建立登录会话。
-\sub{验证条件}
+\code{ds} 和 \code{ss} 分别表示设备和账户的快照生成结果。只在对应标志为真且生成成功时写入快照，写入成功后再更新该端的可信版本。保存失败时，保留最新对象并重试保存。
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-检查项 & 条件 \\ \midrule
-会话归属 & owner 等于 s 且 pending 为真。两项通过后立即消耗会话，后续失败也不能再次提交。 \\
-请求上下文 & 模式、账户、站点摘要、挑战和通道绑定一致。ad 的最后两字节依次为 1、0。 \\
-注册 & 账户尚未注册，计数器为 0。在可信注册通道内接收凭据公钥与标识。 \\
-认证 & 凭据标识与记录一致，按大端读取 ad 中第 32 至 39 字节（从 0 编号），计数器严格递增，MAC 校验通过。 \\
-\bottomrule\end{tabularx}}\par
+\newtopic{本地传输回调与消息长度}\label{auxtransport}
 
-\sub{双因子判定}
-服务器解封应答中的 box 并核验 32 字节 nonce。注册时保存加密参考模板。认证时再解封参考模板，对两份 64 字节数据逐字节异或并累加置位数，距离不超过 threshold 才接受。相等时也接受。阈值按位计，取值范围为 0 至 512。
+\code{device_transport()} 为 \code{provision()}、\code{transact()} 和 \code{transact_ex()} 安装同步传输函数，传入 \code{NULL} 可恢复内存复制。分进程时，首次配置由应用转发消息，注册和认证使用第~\ref{splitapi} 节的 \code{DeviceCall}。
+\begin{sig}
+typedef size_t (*Transport)(void *ctx, MessageKind kind,
+                            const uint8_t *send, uint8_t *receive,
+                            size_t length);
+FidoStatus device_transport(Device *d, Transport fn, void *ctx);
+\end{sig}
+安装成功返回 \code{FIDO_OK}。设备指针为空时返回 \code{FIDO_ARGUMENT}，设备正忙时返回 \code{FIDO_STATE}。传输上下文与用户在场回调的上下文分别保存。
 
-调用方应固定特征提取、量化和位序，在独立验证集上选定阈值。接口接收已经量化的特征，图像质量与活体检测由上层负责。
+\begingroup\small\centering
+\tabletitle{1018}{传输回调的消息类型}
+\begin{tabular}{@{}ll@{}}\toprule
+\code{MessageKind} & 传输内容\\\midrule
+\code{PIN_OFFER}、\code{PIN_KEM} & 配置公钥与挑战、封装密文\\
+\code{PIN_PROOF}、\code{PIN_RECORD}、\code{PIN_RECEIPT} & 设备确认消息、加密配置记录、回执\\
+\code{CHALLENGE}、\code{RESPONSE} & 服务器挑战、响应消息\\
+\code{TEMPO_REQUEST}、\code{TEMPO_REPLY} & 绑定请求、绑定应答\\\bottomrule
+\end{tabular}\par\endgroup
 
-\sub{失败恢复}
-已消费的会话应销毁。若服务器提交后响应丢失，先核对持久化的账户和设备状态。原型没有提供跨进程提交和恢复机制。应用需要在账户级串行提交并保护计数器持久性。
-\page{互操作参数与验收范围}
-\sub{固定配置}
+回调从 \code{send} 读取消息，将收到的字节写入 \code{receive}，返回实际写入的字节数。两个缓冲区仅在回调期间有效。返回值须等于 \code{length}，否则本次传输失败。
 
-{\small\begin{tabularx}{\linewidth}{lX}\toprule
-项目 & 组合层使用的字节约定 \\ \midrule
-CPace & draft-irtf-cfrg-cpace-21 附录 B.3，Ristretto255 与 SHA-512，按发起方和响应方顺序计算。 \\
-PRS & PIN 的 SHA-256 摘要前 16 字节。 \\
-CI & 依次对 C、T 和 65 字节令牌公钥作长度前缀编码后拼接。C 和 T 均为单字节字符。 \\
-sid, AD & 每次生成 32 字节随机 sid，双方附加数据为空。 \\
-ISK & 以完整 64 字节 ISK 为 HMAC-SHA256 密钥，对 ASCII 文本 CTAP2 binding/v1 计算标签作为绑定密钥，文本不含结束符。 \\
-Kyber1024 & 公钥 1568、私钥 3168、密文 1568 字节。与依赖库中的 Kyber 接口配套。 \\
-\bottomrule\end{tabularx}}\par
+\begingroup\small\centering
+\tabletitle{1414}{不同参数组的双因子本地回调统计（字节）}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+凭据参数组 & 注册响应 & 认证挑战 & 注册回调合计 & 认证回调合计\\\midrule
+ML-KEM-512 & 1875 & 898 & 4469 & 4469\\
+ML-KEM-768 & 2579 & 1218 & 5173 & 5109\\
+ML-KEM-1024 & 3443 & 1698 & 6037 & 6069\\\bottomrule
+\end{tabular}\par\endgroup
 
-\sub{测试与定位}
-CPace 测试按附录 B.3 核对生成元、两端公开值、共享点以及带附加数据的 ISK，并验证无效点和单位元被拒绝。若向量不一致，应依次检查长度编码、角色顺序及附加数据。向量覆盖 CPace 核心计算，项目选取的 CI 与绑定密钥派生须另行互测。
+注册和认证各统计挑战、绑定请求、绑定应答和完整响应。本地回调中的挑战不含分角色传输时附加的站点公钥。默认参数下，回调分别累计 6037 和 6069 字节。加上站点公钥、设备命令和设备响应，分角色接口的消息总长度分别为 14243 和 14307 字节。
 
-WebAuthn 测试核对账户和应答逻辑。组合测试检查两种模式下的端到端结果。接口仅返回布尔值，排查时按设置、挑战、绑定、应答、验证分别记录结果。部署前还需验证真实传输、PIN 尝试限速及受保护存储。
-\sub{规范和接口资料}
-\href{https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-cpace-21}{CPace 草案第 21 版，第 6 至 8 节与附录 B.3}\quad
-\href{https://eprint.iacr.org/2026/3337}{IACR ePrint 2026/3337，图 8}
+\clearpage
+\textbf{在场确认与传输计数}
 
-接口组织参考 \href{https://developers.yubico.com/libfido2/Manuals/}{libfido2 手册}、
-\href{https://openquantumsafe.org/liboqs/api/kem.html}{liboqs KEM API} 和
-\href{https://doc.libsodium.org/}{libsodium 文档}。本项目的具体声明以随附头文件为准。
+下例沿用 \code{examples/restore.c} 的回调。变量 \code{present} 模拟用户确认，\code{relay()} 统计消息长度。双因子调用见附录~\ref{auxrestore}。
+
+\begin{sig}
+static bool confirm(void *ctx, const char *rp, bool enroll) {
+    (void)enroll;
+    return *(const bool *)ctx &&
+           (!strcmp(rp, FIDO_SETUP_CONTEXT) || !strcmp(rp, "example.org"));
+}
+
+static size_t relay(void *ctx, MessageKind kind, const uint8_t *send,
+                    uint8_t *receive, size_t length) {
+    (void)kind;
+    *(size_t *)ctx += length;
+    memcpy(receive, send, length);
+    return length;
+}
+\end{sig}
+
+\code{confirm()} 从 \code{ctx} 读取确认结果。\code{relay()} 将消息复制到接收缓冲区并累计字节数。参数 \code{kind} 标识消息类型。
+
+\textbf{安装回调}\quad \code{fp} 为 32 字节指纹缓冲区。\code{CHECK} 检查返回值，调用失败时转入资源释放流程。
+
+\begin{sig}
+bool present = true;
+size_t bytes = 0;
+uint8_t fp[32];
+Device *d = device_issue(confirm, &present, fp);
+if (!d) goto done;
+CHECK(device_transport(d, relay, &bytes));
+\end{sig}
+
+两个回调分别持有 \code{present} 和 \code{bytes} 的地址。这两个变量应保留到回调结束。
+
+\textbf{分阶段计数}\quad 设置 PIN 后将 \code{bytes} 清零，注册结束后读取累计值。恢复设备后重新安装传输回调，认证前再次清零。注册和认证的预期值见表~\ref{tab:1414}。
+
+\newtopic{本地快照恢复示例}\label{auxrestore}
+
+下例在 \code{examples/restore.c} 的基础上改用双因子模式，注册和认证使用合成特征。\code{make restore} 运行原单因子示例，默认输出 4301 和 4333 字节。
+
+\begin{sig}
+    uint8_t ref[64] = {0}, probe[64] = {1};
+    size_t dn = device_blob_size(), sn = server_blob_size();
+    uint8_t *db = malloc(dn), *sb = malloc(sn);
+    Device *d = device_issue(confirm, &present, fp);
+    Server *s = server_new(rp, true, 150);
+    if (!db || !sb || !d || !s) goto done;
+    CHECK(device_transport(d, relay, &bytes));
+    CHECK(provision(d, fp, pin));
+    bytes = 0;
+    CHECK(transact(s, d, rp, pin, tb, 32, true, ref, 64, NULL));
+    printf("register_bytes=%zu\n", bytes);
+
+    CHECK(device_save(d, dk, dg, db, dn));
+    CHECK(server_save(s, sk, sg, sb, sn));
+    device_free(d);
+    server_free(s);
+    d = device_new(confirm, &present);
+    s = server_new(rp, true, 150);
+    if (!d || !s) goto done;
+    CHECK(device_load(d, dk, dg, db, dn));
+    CHECK(server_load(s, sk, sg, sb, sn));
+    CHECK(device_transport(d, relay, &bytes));
+
+    bytes = 0;
+    tb[0] = 2;  /* Simulate a new connection. */
+    CHECK(transact(s, d, rp, pin, tb, 32, false, probe, 64, NULL));
+    printf("login_bytes=%zu\nrestore: status=0\n", bytes);
+\end{sig}
+
+默认参数下，注册和认证分别输出 \code{register_bytes=6037} 和 \code{login_bytes=6069}。
+
+\textbf{写入存储}\quad 保存函数将快照加密后写入缓冲区。应用负责将两份快照分别写入存储，成功后更新各自的可信版本号。中断后以设备的最新状态为准。
+
+\newtopic{执行时间统计}\label{auxtime}
+将 \code{Timings} 对象的地址传给 \code{transact()} 的最后一个参数。各字段以纳秒为单位。
+\begin{sig}
+typedef struct {
+    uint64_t challenge, bind, response, verify, token, server;
+} Timings;
+\end{sig}
+
+设备确认用户在场并完成句柄初始化后开始计时，服务器和设备都释放本轮句柄后停止计时。
+
+\begingroup\small\centering
+\tabletitle{1150}{注册和认证的分阶段计时}
+\begin{tabularx}{.87\linewidth}{@{}lX@{}}\toprule
+字段 & 计时范围\\\midrule
+\code{challenge} & 创建服务器会话，生成挑战并将挑战传给客户端。\\
+\code{bind} & 解析挑战，生成并传递绑定请求，处理应答，完成绑定。\\
+\code{response} & 构造命令消息，完成本地授权，生成并传递响应消息。\\
+\code{verify} & 验证响应，更新账户，清除会话与临时密钥。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\textbf{按角色统计}
+
+\code{token} 是两次 \code{device_step()} 的耗时之和，含消息处理。\code{server} 包括挑战阶段（含传输）和 \code{server_finish()} 的耗时。两者已计入前四个阶段。计算总耗时时只累加前四项。
+
+\textbf{调用示例}
+
+\begin{sig}
+Timings t;
+FidoStatus rc = transact(s, d, rp, pin, tb, 32, false,
+                         probe, 64, &t);
+if (rc == FIDO_OK) {
+    uint64_t ns = t.challenge + t.bind + t.response + t.verify;
+    printf("%.3f ms\n", (double)ns / 1e6);
+}
+\end{sig}
+\code{transact()} 先清零各计时字段。失败时可能只记录了部分阶段。统计成功样本时先核对返回值。首次配置由调用方另行计时。
+
+\newtopic{辅助接口功能测试}\label{auxcases}
+执行 \code{make test} 后运行 \code{./build/test_flow}。双因子分支使用全零参考特征，样本前 18 字节均为 \code{0xFF}，第 19 字节依次取 \code{0xFE}、\code{0xFC}，其余为零。前者相差 $144+7=151$ 位，后者相差 $144+6=150$ 位，恰好达到允许的上限。
+
+\begingroup\small\centering
+\tabletitle{auxmatrix}{本地接口中的双因子测试用例}
+\begin{tabularx}{.98\linewidth}{@{}llXl@{}}\toprule
+编号 & 操作 & 前置条件或输入 & 预期结果\\\midrule
+01 & 初始化库 & 进程首次初始化 & \code{FIDO_OK}\\
+02 & 拒绝首次配置 & 用户在场回调返回 \code{false} & \code{FIDO_PRESENCE}\\
+03 & 首次配置 & 指纹匹配，用户确认 & \code{FIDO_OK}\\
+04 & 用户拒绝注册 & 用户在场回调返回 \code{false} & \code{FIDO_PRESENCE}\\
+05 & 正常注册 & 传入 64 字节全零参考特征 & \code{FIDO_OK}\\
+06 & 重复注册 & 双方已登记凭据 & \code{FIDO_STATE}\\
+07 & 距离超限 & 汉明距离为 151 & \code{FIDO_DENIED}\\
+08 & 距离等于阈值 & 汉明距离为 150 & \code{FIDO_OK}\\
+09 & 保存状态 & 分别保存当前设备和账户的快照 & \code{FIDO_OK}\\
+10 & 核对版本 & 加载时传入不匹配的版本号 & \code{FIDO_DENIED}\\
+11 & 恢复后认证 & 已加载对应的设备和账户快照 & \code{FIDO_OK}\\
+12 & 检查锁定状态 & 连续 8 次授权失败后再次调用 & \code{FIDO_LOCKED}\\\bottomrule
+\end{tabularx}\par\endgroup
+
+\begingroup\small\centering
+\renewcommand{\arraystretch}{1.20}
+\tabletitle{auxdecision}{单进程注册示例的进度与处理方式}
+\begin{tabularx}{.99\linewidth}{@{}lccccX@{}}\toprule
+中断位置或结果 & 提交 & 送达 & 接受 & 设备变化 & 后续处理\\\midrule
+挑战未送达 & 0 & 0 & 0 & 0 & 排查传输，原位重试。\\
+绑定应答中断 & 0 & 0 & 0 & 1 & 保存尝试次数，重新绑定。\\
+响应未送达 & 1 & 0 & 0 & 1 & 保存设备，核对账户。\\
+服务器拒绝 & 1 & 1 & 0 & 1 & 保留设备凭据，核查原因。\\
+注册成功 & 1 & 1 & 1 & 1 & 保存双方状态及凭据位置。\\\bottomrule
+\end{tabularx}\par\endgroup
+
+表中四列标志依次对应表~\ref{tab:progress} 的四个字段。“提交”指设备已在内存中更新凭据或认证计数。传输中断和服务器拒绝都可能返回 \code{FIDO_DENIED}，重试前先核对进度标志。
+
+在“源码”目录执行 \code{make recover}，可复现表~\ref{tab:auxdecision} 的前三种中断并检查原位重试。分角色部署时各端分别依据本地结果处理，见第~\ref{recovery} 节。
+
 \end{document}
