@@ -1,0 +1,6 @@
+input,pin,exit,touch,accepted,device,server
+ref,ok,0,1,1,0,0
+d150,ok,0,1,1,1,1
+d151,ok,1,1,0,2,2
+d150,wrong,1,0,,,
+d150,ok,0,1,1,3,3

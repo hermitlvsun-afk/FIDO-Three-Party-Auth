@@ -1,565 +1,317 @@
 \documentclass[UTF8,12pt,fontset=fandol]{ctexart}
-\usepackage[a4paper,left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=16pt]{geometry}
-\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fvextra,tikz,pgfplots,fancyhdr,hyperref}
+\usepackage[a4paper,left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=17pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fvextra,tikz,pgfplots,hyperref}
 \pgfplotsset{compat=1.18}
-\definecolor{accent}{HTML}{244F61}
-\definecolor{dimtext}{HTML}{485459}
-\usetikzlibrary{patterns.meta}
-\tikzset{
- segment/.style={draw=black!75,line width=.35pt},
- marksA/.style={segment,fill=white},
- marksB/.style={segment,fill=accent!18},
- marksC/.style={segment,pattern={Lines[angle=45,distance=4pt,line width=.44pt]},pattern color=accent},
- marksD/.style={segment,fill=accent},
- guide/.style={black!21,line width=.35pt}}
-\newcommand{\keymark}[2]{\tikz[baseline=.35pt]\draw[#1] (0,0) rectangle (.50,.26);\hspace{.36em}#2}
 \hypersetup{hidelinks,pdftitle={新型三方组合认证协议性能评估报告}}
-\pagestyle{fancy}\fancyhf{}
-\fancyhead[L]{\small\color{dimtext}新型三方组合认证协议}
-\fancyhead[R]{\small\color{dimtext}性能评估报告}
-\fancyfoot[C]{\small\thepage}
-\renewcommand{\headrulewidth}{.35pt}
-\ctexset{section/format=\LARGE\bfseries,section/beforeskip=14pt,section/afterskip=6pt,
-subsection/format=\large\bfseries,subsection/beforeskip=11pt,subsection/afterskip=4pt}
-\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\pagestyle{plain}
+\ctexset{section/format=\LARGE\bfseries,subsection/format=\large\bfseries,subsection/beforeskip=10pt,subsection/afterskip=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.35}
 \setlength{\emergencystretch}{3em}
-\renewcommand{\arraystretch}{1.34}
-\setcounter{tocdepth}{1}
+
+\setcounter{tocdepth}{2}
+\hypersetup{bookmarksopen=true,bookmarksopenlevel=1,bookmarksdepth=3,bookmarksnumbered=true}
+\definecolor{manualink}{HTML}{263744}
+\definecolor{protocol}{HTML}{245A68}
+\colorlet{accent}{protocol}
+\tikzset{
+  segment/.style={draw=manualink,line width=.35pt},
+  marksB/.style={segment,fill=manualink!16},
+  marksD/.style={segment,fill=protocol},
+  guide/.style={black!21,line width=.35pt}}
+\makeatletter
+\renewcommand*\l@section[2]{%
+  \par\addvspace{7pt}\begingroup\bfseries\color{manualink}%
+  \@dottedtocline{1}{0pt}{2em}{#1}{#2}\endgroup\nobreak}
+\renewcommand*\l@subsection{\@dottedtocline{2}{2em}{2.75em}}
+\newcommand{\manualcontents}{%
+  \begingroup
+  \setlength{\parskip}{0pt}\setlength{\parindent}{0pt}
+  \renewcommand{\@pnumwidth}{1.4em}\renewcommand{\@tocrmarg}{1.8em}
+  \renewcommand{\@dotsep}{4.0}
+  \linespread{1}\fontsize{11.5}{19.5}\selectfont
+  \@starttoc{toc}%
+  \endgroup}
+\makeatother
 \raggedbottom
 \newcommand{\code}[1]{{\small\ttfamily\detokenize{#1}}}
 \newcommand{\sub}[1]{\subsection{#1}}
-\newcommand{\newtopic}[1]{\clearpage\subsection{#1}}
-\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=none,xleftmargin=7pt,breaklines=true}
+\newcommand{\refsec}[1]{第~\ref{sec:#1}~节}
+\newcommand{\tid}[1]{表~\ref{tab:#1}}
+\newcommand{\fid}[1]{图~\ref{fig:#1}}
+\DefineVerbatimEnvironment{sig}{Verbatim}{fontsize=\small,frame=none,xleftmargin=7pt,framesep=6pt,breaklines=true}
 \renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
-\newcommand{\tabletitle}[2]{\par\refstepcounter{table}\label{tab:#1}{\small\bfseries 表~\thetable\quad #2\par}\nobreak\vspace{1pt}}
+\newcommand{\tabletitle}[2]{\par\refstepcounter{table}\label{tab:#1}{\small\bfseries 表~\thetable\quad #2\par}\nobreak\vspace{-1pt}}
 \newcommand{\figtitle}[2]{\par\refstepcounter{figure}\label{fig:#1}{\small 图~\thefigure\quad #2\par}}
 \begin{document}
 \thispagestyle{empty}
-\vspace*{15mm}
-\begin{center}
-{\fontsize{23}{34}\selectfont\bfseries 新型三方组合认证协议\par}
-\vspace{4mm}
-{\fontsize{26}{34}\selectfont\bfseries 性能评估报告\par}
-\vspace{8mm}
-{\color{accent}\rule{41mm}{1pt}\par}
-\end{center}
-\vspace{8mm}
-{\setlength{\parskip}{8pt}\tableofcontents}
+\pdfbookmark[0]{目录}{contents}
+{\color{manualink}\fontsize{22}{30}\selectfont\bfseries 新型三方组合认证协议\par}
+{\large 性能评估报告\hfill\small 单因子认证}\par
+\vspace{5pt}{\color{manualink}\hrule height 0.8pt}
+\vspace{6pt}
+{\large\bfseries 目录}\par
+\manualcontents
 
-\clearpage\section{评估概述}
-单因子组合认证协议以认证器持有的凭据私钥完成身份验证。客户端和认证器通过 TEMPO 建立绑定，认证器核验命令认证标签后处理请求，服务器核验验证符与计数器。
+\clearpage\section{评估概述}\label{sec:intro}
 
-默认参数为 ML-KEM-1024。表~\ref{tab:overview} 列出三进程分角色调用与进程内模拟的注册和认证时延。
+本报告评估的三方组合认证协议由 CTAP 和基于密钥封装机制（KEM）的 WebAuthn~2 组成。CTAP 负责本地命令授权，WebAuthn~2 负责凭据注册与认证。实验检验重启后能否复用凭据，并比较三档凭据参数下的运行时间和通信开销。
+
+客户端、认证器和服务器在本机各运行一个进程。每轮注册一个账户，再用该账户登录两次，每次登录前都重启程序。认证器自动完成用户在场确认（UP），服务器不要求认证器执行本地用户验证（UV）。
 
 \par\begingroup\small\centering
-\tabletitle{overview}{默认参数下的注册与认证时间（微秒，各 1,200 次）}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule
-调用方式 & 注册均值 & 注册 P95 & 认证均值 & 认证 P95\\\midrule
-三进程分角色调用 & 474.73 & 500.39 & 521.04 & 557.96\\
-进程内模拟 & 401.25 & 432.51 & 466.68 & 501.34\\
+\renewcommand{\arraystretch}{1.15}
+\tabletitle{overview}{本机首次注册与重启后登录的测量结果（\mbox{ML-KEM-1024}）}
+\begin{tabularx}{.99\linewidth}{@{}Xrrr@{}}\toprule
+操作 & 时延中位数（毫秒） & 第 95 百分位（毫秒） & 通信开销（字节）\\\midrule
+首次注册 & 6.903 & 7.363 & 6,270\\
+重启后登录 & 4.255 & 4.710 & 5,998\\
 \bottomrule\end{tabularx}\par\endgroup
 
-三进程计时从客户端发出请求到收到服务器结果，包含本机管道通信与进程调度。进程内计时用于分解各阶段的计算开销。两组实验的计时起点和凭据复用方式不同，时延差值中也包含这些影响。
+200 个账户均能在重启后登录，每个账户占用 11,572 字节。单进程计时结果显示，认证器上电初始化和绑定占认证各阶段运行时间之和的 88.7\%。
 
-在独立 WebAuthn 认证对照中，单因子方案平均用时 101.13 微秒，Dilithium5 签名方案为 457.27 微秒。两者的计时范围见第~\ref{sigtest} 节。
+\section{实验环境与方法}\label{sec:method}
+\sub{运行环境与协议参数}
 
-三进程示例完成一次注册和一次认证分别传递 6196 和 6260 字节。认证中，WebAuthn 的逻辑通信量为 3707 字节，CTAP 为 2496 字节。
+三个进程通过本地套接字通信。注册时，服务器按 1024、768、512 的优先顺序列出 ML-KEM 参数集，认证器选择支持的第一项。三进程实验均选用 \mbox{ML-KEM-1024}。
 
-\section{实验环境与测试方法}
-\sub{运行环境}
 \par\begingroup\small\centering
-\tabletitle{t1}{硬件、软件及计时器}
-\begin{tabularx}{.98\linewidth}{@{}lX@{}}\toprule 项目 & 配置\\\midrule
-处理器与内存 & Apple M3 Pro，arm64，18 GB\\
-系统与编译 & macOS 14.4.1，Apple clang version 15.0.0 (clang-1500.3.9.4)，C11，\code{-O2}\\
-密码库 & liboqs（提交 \code{154ae5cc}），libsodium 1.0.19。ML-KEM 采用项目适配的便携 C 实现。\\
-参数 & ML-KEM-512、768、1024 对应 NIST 安全类别 1、3、5。首次配置与 TEMPO 固定使用 ML-KEM-768。凭据参数按组选择。\\
-计时器 & CLOCK\_MONOTONIC\_RAW，标称分辨率 42 纳秒。连续读取的最小正间隔为 41 纳秒。\\
+\renewcommand{\arraystretch}{1.09}
+\tabletitle{env}{测试平台与协议配置}
+\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
+项目 & 配置\\\midrule
+运行平台 & Apple M3 Pro，18 GiB 内存，macOS 14.4.1（arm64）\\
+编译与计时 & Apple Clang 15.0.0（C11，\code{-O2}），Python 3.12.14\\
+密码库 & OpenSSL 3.4.0、libsodium 1.0.19 和基于 liboqs 的 ML-KEM 实现\\
+CTAP & 个人识别码（PIN）配置用 P-384 ECDH，绑定用 \mbox{TEMPO A1-768} 和密钥确认\\
+凭据验证 & 用 ML-KEM 封装密钥，取 HMAC-SHA-512 输出的前 256 位作为验证符 $\sigma$\\
 \bottomrule\end{tabularx}\par\endgroup
-\newtopic{计时范围与样本安排}\label{scope}
+
+\sub{计时方法与统计指标}
+端到端时延从程序启动计至退出，包括进程创建与回收、本地通信和文件读写。实验统计中位数和第 95 百分位（P95）。
+
+另在单个进程中依次调用三方接口，测量各阶段的运行时间（RT）并取平均值。
+
+\clearpage\section{注册与认证功能验证}\label{sec:verify}
+\sub{程序重启后的凭据复用}
+
+首次注册时，认证器生成凭据密钥对并保管私钥，服务器将凭据公钥登记在用户账户下。认证器和服务器分别将注册记录写入文件，供下次启动时读取。
+
+重启后，认证器与服务器从原账户目录恢复记录。客户端与认证器用 PIN 建立新的绑定状态 $bs$，作为本轮命令的认证密钥。服务器生成新挑战。
+
+\par\begingroup\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\small,
+  runbox/.style={draw=manualink,rounded corners=1.3pt,minimum width=45mm,minimum height=23mm,align=center,inner sep=1mm},
+  leg/.style={->,>=stealth,draw=manualink,semithick}]
+\node[runbox] (a) at (23,0) {\textbf{首次注册}\\[2pt]保存凭据\\两端计数均为 0};
+\node[runbox] (b) at (82,0) {\textbf{第一次登录}\\[2pt]读取注册记录\\两端计数均为 1};
+\node[runbox] (c) at (141,0) {\textbf{第二次登录}\\[2pt]读取更新后的记录\\两端计数均为 2};
+\draw[leg] (a)--node[above,font=\footnotesize]{重启}(b);
+\draw[leg] (b)--node[above,font=\footnotesize]{重启}(c);
+\end{tikzpicture}
+\figtitle{cycle}{同一账户在三次独立运行中的凭据读写和计数变化}
+\par\endgroup
+
+200 次注册和 400 次登录均成功。每轮实验中，认证器与服务器的计数变化均与\fid{cycle} 一致。
+
+\sub{PIN 输入错误后的重试}
+绑定时，认证器核验客户端发来的密钥确认符。若用户输错 PIN，密钥确认将失败，认证器随即终止绑定。
+
+为检查失败后原凭据能否继续使用，实验另行注册一个账户，先用原 PIN 登录一次，再输入错误的 PIN，最后用原 PIN 重试。四次操作都使用同一账户目录。
 \par\begingroup\small\centering
-\tabletitle{scope}{不同测试所记录的操作及凭据使用方式}
-\begin{tabularx}{.98\linewidth}{@{}lXX@{}}\toprule
-测试 & 计时范围 & 凭据与样本\\\midrule
-三进程注册 & 发送 \code{START} 至收到 \code{RESULT} & 每轮新建设备和账户，配置后注册\\
-三进程认证 & 发送 \code{START} 至收到 \code{RESULT} & 每批复用最后一次注册的凭据\\
-进程内模拟 & 在场确认后至临时状态清理结束 & 每轮在新设备上先注册，再认证一次\\
-独立认证 & 从生成挑战到验证响应 & 分批计时使用不同凭据，逐次计时复用同一凭据\\
+\renewcommand{\arraystretch}{1.25}
+\tabletitle{decisions}{同一账户的登录与重试结果}
+\begin{tabularx}{.99\linewidth}{@{}Xclrr@{}}\toprule
+操作 & 用户在场确认 & 结果 & 认证器计数 & 服务器计数\\\midrule
+设置 PIN 并注册 & 是 & 注册成功 & 0 & 0\\
+用原 PIN 登录 & 是 & 允许登录 & 1 & 1\\
+用错误 PIN 登录 & 否 & 绑定失败 & — & —\\
+用原 PIN 重试 & 是 & 允许登录 & 2 & 2\\
 \bottomrule\end{tabularx}\par\endgroup
-三组参数按六种排列轮换顺序。每组测 6 批，每批预热 30 次，记录 200 次。设备发行、进程启动、人工操作、外部网络和持久化写入均在计时范围之外。认证器通过回调模拟用户在场。
 
-\section{三进程注册与认证}
-\sub{分角色接口的操作时延}
-\code{examples/roles_ipc.c} 分别启动服务器、认证器和客户端。客户端通过两对命名管道交换消息。认证器模拟在场确认，服务器返回结果后结束本次计时。
+如\tid{decisions} 所示，输入错误 PIN 后，绑定失败，认证器未触发用户在场确认。两端均未输出计数值，表中记为“—”。
+
+用原 PIN 重试后，服务器接受登录，两端计数均由 1 增至 2。由此可见，上次绑定失败没有使计数递增，原凭据仍然有效。
+\clearpage\section{注册与认证性能}\label{sec:performance}
+\sub{首次注册与重启后登录的端到端时延}\label{sec:cli}
+在凭据复用实验中，分别记录首次注册和两次登录的端到端时延。计时从启动程序开始，到三个进程全部退出为止。创建账户目录和核对结果在计时区间之外。
+
+两种认证模式各预热 10 轮，随后分 5 批测量，每批 40 轮。相邻两轮交换单因子和双因子的测试顺序。\tid{cli} 分别列出第一次和第二次登录的结果，最后一行汇总全部 400 次登录。
 \par\begingroup\small\centering
-\tabletitle{ipc}{本机三进程时延（微秒）及超过 1 毫秒的次数}
-\setlength{\tabcolsep}{5pt}
-\begin{tabularx}{.99\linewidth}{@{}lXrrrrrr@{}}\toprule
-参数组 & 操作 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
-512 & 注册 & 444.14 & 441.65 & 463.63 & 496.80 & 1016.75 & 1 \\
- & 认证 & 454.83 & 445.98 & 494.97 & 518.64 & 1067.38 & 1 \\
-\midrule 768 & 注册 & 459.66 & 455.83 & 487.17 & 522.04 & 974.62 & 0 \\
- & 认证 & 494.03 & 490.54 & 545.75 & 603.72 & 1256.29 & 1 \\
-\midrule 1024 & 注册 & 474.73 & 472.12 & 500.39 & 527.40 & 864.21 & 0 \\
- & 认证 & 521.04 & 521.96 & 557.96 & 609.82 & 1240.83 & 1 \\
-\bottomrule\end{tabularx}\par\endgroup
-每行汇总 1,200 次操作。对升序排列的 $n$ 个样本，按位置 $1+p(n-1)$ 线性插值计算分位数。P95 和 P99 分别取 $p=0.95$ 和 $0.99$。
-
-\newtopic{默认参数下的两次认证测量}
-首测只测 ML-KEM-1024，每批新注册一份凭据。复测覆盖三组参数，每批用最后一次注册的凭据继续认证。两次测量均为 6 批，每批预热 30 次后连续记录 200 次。注册时延取自三组参数的实验。
-\par\begingroup\small\centering
-\tabletitle{ipcdist}{ML-KEM-1024 的时延分布（微秒）}
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrrrr@{}}\toprule
-项目 & 均值 & 中位数 & P95 & P99 & 最大值 & 超过 1 ms\\\midrule
-首测认证 & 522.57 & 515.69 & 577.63 & 722.92 & 794.58 & 0 \\
-复测认证 & 521.04 & 521.96 & 557.96 & 609.82 & 1240.83 & 1 \\
-本次注册 & 474.73 & 472.12 & 500.39 & 527.40 & 864.21 & 0 \\
+\renewcommand{\arraystretch}{1.24}
+\tabletitle{cli}{三进程模式下注册与登录的端到端时延（毫秒）}
+\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
+操作 & 次数 & 均值 & 中位数 & P95 & 最大值\\\midrule
+首次注册 & 200 & 6.943 & 6.903 & 7.363 & 16.737\\
+第一次登录 & 200 & 4.366 & 4.303 & 4.792 & 6.769\\
+第二次登录 & 200 & 4.276 & 4.174 & 4.658 & 16.057\\
+\midrule 全部登录 & 400 & 4.321 & 4.255 & 4.710 & 16.057\\
 \bottomrule\end{tabularx}\par\endgroup
 
-\sub{批次间的时延波动}
-\par\begingroup\small\centering
-\tabletitle{ipcbatches}{每批平均时延（微秒）及超过 1 毫秒的次数}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule
-& \multicolumn{2}{c}{首测认证} & \multicolumn{2}{c}{复测认证} & \multicolumn{2}{c}{本次注册}\\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
-批次 & 均值 & 次数 & 均值 & 次数 & 均值 & 次数\\\midrule
-1 & 568.53 & 0 & 528.65 & 0 & 473.48 & 0 \\
-2 & 516.46 & 0 & 499.66 & 0 & 471.95 & 0 \\
-3 & 508.60 & 0 & 541.46 & 1 & 485.53 & 0 \\
-4 & 520.39 & 0 & 513.73 & 0 & 470.20 & 0 \\
-5 & 509.11 & 0 & 527.02 & 0 & 472.07 & 0 \\
-6 & 512.32 & 0 & 515.74 & 0 & 475.14 & 0 \\
-\bottomrule\end{tabularx}\par\endgroup
-\textbf{认证}\quad 首测中，六批均无超过 1 毫秒的记录。复测中，仅第 3 批有 1 次超过 1 毫秒。复测的 P99 从 722.92 降至 609.82 微秒，单次最大值则从 794.58 升至 1240.83 微秒。
+登录时延中位数比首次注册低 2.648 毫秒。首次注册需要设置 PIN、生成凭据并建立账户记录，后续登录直接读取这些记录。
 
-\textbf{注册}\quad 六批均无超过 1 毫秒的记录。每次注册均启动三个新进程，计时从设备配置完成后的注册请求开始。
+\fid{pct} 对比两种操作的时延分布。将注册和登录各自的记录按时延升序排列，两条曲线在第 50 百分位的取值就是相应的中位数。
 
-复测记录了各组开始和结束时的一分钟系统平均负载。默认参数下，采样值介于 2.58 和 3.32 之间。首测没有同期负载记录，个别较慢请求的原因尚不能确定。
-
-\clearpage\section{进程内计算开销}
-\sub{首次配置、注册与认证}
-测试程序 \code{tests/benchmark/single.c} 每轮新建设备和账户。首次配置计量 \code{provision()} 的完整调用。注册和认证分别通过 \code{transact()} 调用分角色接口，统计从在场确认完成到临时状态清理结束的时间。
-\par\begingroup\small\centering
-\tabletitle{t2}{ML-KEM-1024 下的进程内耗时（微秒）}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 操作 & 均值 & 样本标准差 & 中位数 & P95 & P99 & 最大值\\\midrule
-首次配置 & 89.48 & 4.49 & 87.88 & 99.12 & 105.08 & 120.08 \\
-注册 & 401.25 & 15.03 & 397.08 & 432.51 & 447.42 & 493.29 \\
-认证 & 466.68 & 16.78 & 462.00 & 501.34 & 521.25 & 555.12 \\
-\bottomrule\end{tabularx}\par\endgroup
-默认参数下，1,200 次进程内认证中有 0 次超过 1 毫秒。
-\sub{注册与认证的时间分布}
-\par\begingroup\small\centering
-\tabletitle{t3}{默认参数下各阶段的平均用时与占比}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrr@{}}\toprule 阶段 & 注册（微秒） & 占比（\%） & 认证（微秒） & 占比（\%）\\\midrule
-生成挑战 & 1.16 & 0.29 & 44.78 & 9.59 \\
-TEMPO 绑定 & 353.23 & 88.03 & 353.19 & 75.68 \\
-生成响应 & 45.77 & 11.41 & 66.15 & 14.17 \\
-验证与清理 & 1.09 & 0.27 & 2.56 & 0.55 \\
-\bottomrule\end{tabularx}\par\endgroup
-注册时认证器生成凭据密钥对，服务器保存凭据公钥。认证时服务器用该公钥封装密钥，认证器解封装并计算验证符。前者的密钥生成计在响应阶段，后者的封装计在挑战阶段。
-
-每次注册和认证都重新执行 TEMPO 绑定，绑定用时占比分别为 88.0\% 和 75.7\%。
-\begin{center}
+\par\begingroup\centering
 \begin{tikzpicture}
-\begin{axis}[width=.98\linewidth,height=4.55cm,axis lines*=left,ymajorgrids,
-grid style={black!15},tick style={draw=none},tick label style={font=\small},scaled y ticks=false,
-legend style={at={(.5,1.04)},anchor=south,draw=none,font=\small},legend columns=-1,
-xtick={1,10,25,50,75,90,99},xticklabels={P1,P10,P25,P50,P75,P90,P99},
-enlarge x limits=.018,ylabel={耗时（微秒）},ylabel style={font=\small}]
-\addplot[black,solid,thick,no marks] coordinates {(1,395.3326) (2,395.5822) (3,395.6670) (4,395.8750) (5,395.9170) (6,396.0000) (7,396.0420) (8,396.1250) (9,396.2080) (10,396.2500) (11,396.2920) (12,396.3750) (13,396.4580) (14,396.5000) (15,396.5830) (16,396.6250) (17,396.7010) (18,396.7426) (19,396.7832) (20,396.7920) (21,396.9160) (22,396.9580) (23,397.0000) (24,397.0830) (25,397.1670) (26,397.2500) (27,397.3750) (28,397.4170) (29,397.5298) (30,397.6250) (31,397.7080) (32,397.8340) (33,398.0556) (34,398.2090) (35,398.4170) (36,398.7500) (37,399.0678) (38,399.4424) (39,399.7090) (40,400.1916) (41,400.7818) (42,401.4237) (43,401.9590) (44,402.2735) (45,402.5830) (46,402.8750) (47,403.1665) (48,403.4378) (49,403.5835) (50,403.7920) (51,403.9580) (52,404.1867) (53,404.2910) (54,404.4359) (55,404.5835) (56,404.7865) (57,405.0414) (58,405.3506) (59,405.5588) (60,405.8750) (61,406.2824) (62,406.6145) (63,406.9170) (64,407.3488) (65,407.6393) (66,407.8750) (67,408.3340) (68,408.8317) (69,409.3460) (70,409.7500) (71,410.2324) (72,410.7320) (73,411.0833) (74,411.5000) (75,411.9585) (76,412.3848) (77,412.8427) (78,413.4162) (79,414.0088) (80,414.6164) (81,415.3750) (82,416.0988) (83,417.0143) (84,418.1583) (85,419.3811) (86,420.0000) (87,420.6769) (88,421.4161) (89,423.1661) (90,424.7289) (91,425.7613) (92,427.0854) (93,429.0682) (94,430.3825) (95,431.7972) (96,434.7213) (97,436.5902) (98,440.2180) (99,459.9599)};
-\addplot[black,dashed,thick,no marks] coordinates {(1,418.6237) (2,419.1643) (3,419.3330) (4,419.4580) (5,419.5840) (6,419.7080) (7,419.8330) (8,419.9160) (9,419.9589) (10,420.0369) (11,420.0830) (12,420.1250) (13,420.1670) (14,420.2443) (15,420.2920) (16,420.3750) (17,420.4580) (18,420.5000) (19,420.5418) (20,420.5830) (21,420.6670) (22,420.7500) (23,420.8330) (24,420.8750) (25,420.9170) (26,420.9590) (27,421.0420) (28,421.0830) (29,421.1660) (30,421.2080) (31,421.2500) (32,421.3330) (33,421.4160) (34,421.5277) (35,421.6660) (36,421.8599) (37,422.0265) (38,422.1924) (39,422.5000) (40,422.7500) (41,423.0836) (42,423.2910) (43,423.6670) (44,424.1250) (45,424.5231) (46,425.0000) (47,425.4387) (48,425.7298) (49,426.0000) (50,426.2500) (51,426.6456) (52,427.0420) (53,427.5810) (54,427.8523) (55,428.1855) (56,428.5414) (57,428.8516) (58,429.6670) (59,430.0420) (60,430.4912) (61,431.0164) (62,431.5000) (63,432.0155) (64,432.3635) (65,433.0143) (66,433.4723) (67,433.9305) (68,434.5964) (69,435.2598) (70,436.0956) (71,436.5952) (72,437.2312) (73,437.7500) (74,438.3857) (75,439.0832) (76,439.5518) (77,440.1662) (78,440.5832) (79,441.6336) (80,442.5920) (81,443.5910) (82,444.9664) (83,445.6321) (84,446.8797) (85,448.4580) (86,449.6425) (87,450.8028) (88,451.9161) (89,452.9206) (90,454.5167) (91,456.2986) (92,457.9370) (93,460.1181) (94,461.8925) (95,464.3361) (96,466.2290) (97,470.5137) (98,476.6770) (99,491.4178)};
-\addplot[black,densely dotted,thick,no marks] coordinates {(1,447.1167) (2,450.6628) (3,450.9580) (4,451.1670) (5,451.3750) (6,451.5000) (7,451.5830) (8,451.7047) (9,451.7910) (10,451.8750) (11,451.9580) (12,452.0000) (13,452.1660) (14,452.2500) (15,452.3750) (16,452.3750) (17,452.5000) (18,452.6250) (19,452.7080) (20,452.8668) (21,452.9912) (22,453.0830) (23,453.1250) (24,453.2920) (25,453.4793) (26,453.7087) (27,453.9469) (28,454.3635) (29,454.6250) (30,454.9580) (31,455.5410) (32,456.0000) (33,456.5830) (34,456.9027) (35,457.2500) (36,457.8031) (37,458.2500) (38,458.9430) (39,459.4769) (40,459.9416) (41,460.1666) (42,460.4166) (43,460.5420) (44,460.7315) (45,460.8976) (46,461.1665) (47,461.3330) (48,461.5835) (49,461.7714) (50,462.0000) (51,462.2090) (52,462.5420) (53,462.9585) (54,463.1250) (55,463.6019) (56,464.0180) (57,464.4164) (58,464.7262) (59,465.2668) (60,465.7664) (61,466.6660) (62,467.2402) (63,467.7914) (64,468.1818) (65,468.7380) (66,469.4452) (67,469.7225) (68,470.2634) (69,470.8877) (70,471.3876) (71,471.8452) (72,472.5118) (73,473.0533) (74,473.9075) (75,474.3435) (76,474.9268) (77,475.4455) (78,476.3330) (79,476.7168) (80,477.6836) (81,478.2738) (82,479.2500) (83,479.8401) (84,481.0479) (85,482.2688) (86,483.0000) (87,483.7143) (88,486.5469) (89,487.5876) (90,488.8539) (91,490.0037) (92,491.8783) (93,495.3418) (94,498.9690) (95,501.3361) (96,503.4680) (97,507.3530) (98,514.8623) (99,521.2521)};
-\legend{ML-KEM-512,ML-KEM-768,ML-KEM-1024}
+\begin{axis}[width=.98\linewidth,height=6.7cm,axis lines*=left,
+ xmin=5,xmax=95,ymin=3.5,ymax=8.65,xtick={5,25,50,75,95},ytick={4,5,6,7,8},
+ grid=major,grid style={black!12},tick label style={font=\small},label style={font=\small},
+ ylabel={端到端时延（毫秒）},xlabel={百分位},legend style={draw=none,at={(.035,.96)},anchor=north west,font=\small},legend columns=2]
+\addplot[black,densely dashed,no marks,line width=1.05pt] coordinates {(5,6.470870) (6,6.489759) (7,6.510288) (8,6.523621) (9,6.524947) (10,6.527796) (11,6.540109) (12,6.549064) (13,6.555017) (14,6.557182) (15,6.561083) (16,6.565264) (17,6.578686) (18,6.601366) (19,6.611023) (20,6.622192) (21,6.624081) (22,6.644912) (23,6.655120) (24,6.658553) (25,6.662864) (26,6.671004) (27,6.676547) (28,6.680325) (29,6.685558) (30,6.692842) (31,6.703226) (32,6.712827) (33,6.725275) (34,6.732422) (35,6.738479) (36,6.743468) (37,6.747794) (38,6.760813) (39,6.779404) (40,6.790725) (41,6.804296) (42,6.811710) (43,6.816309) (44,6.822420) (45,6.849048) (46,6.870310) (47,6.887630) (48,6.892880) (49,6.900701) (50,6.902854) (51,6.906492) (52,6.913463) (53,6.915717) (54,6.918179) (55,6.923342) (56,6.925615) (57,6.931474) (58,6.937856) (59,6.943263) (60,6.948683) (61,6.963212) (62,6.976031) (63,6.998840) (64,7.006653) (65,7.010679) (66,7.022630) (67,7.030267) (68,7.043530) (69,7.047586) (70,7.055525) (71,7.057647) (72,7.063568) (73,7.073071) (74,7.082576) (75,7.104855) (76,7.108875) (77,7.127425) (78,7.132046) (79,7.140379) (80,7.148742) (81,7.156872) (82,7.177615) (83,7.186852) (84,7.198538) (85,7.204504) (86,7.215803) (87,7.218341) (88,7.221562) (89,7.230186) (90,7.266025) (91,7.276928) (92,7.321515) (93,7.331142) (94,7.347348) (95,7.362911)};\addlegendentry{首次注册}
+\addplot[accent,no marks,line width=1.05pt] coordinates {(5,3.922902) (6,3.937829) (7,3.944106) (8,3.962089) (9,3.970723) (10,3.979000) (11,3.991686) (12,3.999818) (13,4.008394) (14,4.022604) (15,4.029029) (16,4.034483) (17,4.044259) (18,4.052624) (19,4.056123) (20,4.066692) (21,4.069970) (22,4.073724) (23,4.081533) (24,4.086828) (25,4.092250) (26,4.095453) (27,4.105342) (28,4.109042) (29,4.112110) (30,4.116284) (31,4.123541) (32,4.132552) (33,4.137481) (34,4.151103) (35,4.156023) (36,4.160690) (37,4.167213) (38,4.168885) (39,4.175047) (40,4.186250) (41,4.189696) (42,4.198985) (43,4.205104) (44,4.211197) (45,4.221514) (46,4.233128) (47,4.238214) (48,4.246704) (49,4.250030) (50,4.254542) (51,4.256958) (52,4.270872) (53,4.275350) (54,4.282630) (55,4.286098) (56,4.291568) (57,4.297351) (58,4.301261) (59,4.306384) (60,4.312034) (61,4.319735) (62,4.324220) (63,4.330542) (64,4.338450) (65,4.347627) (66,4.355530) (67,4.363524) (68,4.365265) (69,4.370179) (70,4.378171) (71,4.383624) (72,4.393128) (73,4.399431) (74,4.410446) (75,4.416718) (76,4.422791) (77,4.429265) (78,4.450383) (79,4.468346) (80,4.480300) (81,4.486389) (82,4.495867) (83,4.506559) (84,4.528736) (85,4.535550) (86,4.543747) (87,4.558469) (88,4.579647) (89,4.603848) (90,4.622887) (91,4.638869) (92,4.657645) (93,4.667103) (94,4.689416) (95,4.710398)};\addlegendentry{重启后登录}
+\addplot[only marks,mark=*,mark size=1.8pt,color=black,forget plot] coordinates {(50,6.902854)};
+\node[fill=white,inner sep=1.6pt,font=\small,anchor=north,yshift=-4pt] at (axis cs:50,6.902854){6.903};
+\addplot[only marks,mark=*,mark size=1.8pt,color=accent,forget plot] coordinates {(50,4.2545415)};
+\node[fill=white,inner sep=1.6pt,font=\small,anchor=south,yshift=4pt] at (axis cs:50,4.2545415){4.255};
 \end{axis}
 \end{tikzpicture}
-\figtitle{percentile}{三组凭据参数下进程内认证耗时的分位数}
-\end{center}
-\newtopic{各参与方的运行时间}
-\par\begingroup\small\centering
-\tabletitle{t4}{三组凭据参数下各参与方的平均用时（微秒）}
-\begin{tabularx}{.98\linewidth}{@{}lXrrrr@{}}\toprule 参数组 & 操作 & 认证器 & 客户端及其他 & 服务器 & 合计\\\midrule
-512 & 注册 & 175.91 & 196.76 & 1.78 & 374.46 \\
-512 & 认证 & 187.44 & 198.53 & 21.29 & 407.25 \\
-768 & 注册 & 186.77 & 196.84 & 1.97 & 385.58 \\
-768 & 认证 & 200.69 & 199.27 & 32.48 & 432.44 \\
-1024 & 注册 & 201.80 & 197.25 & 2.20 & 401.25 \\
-1024 & 认证 & 218.55 & 200.84 & 47.29 & 466.68 \\
-\bottomrule\end{tabularx}\par\endgroup
-认证器时间为两次 \code{device_step()} 之和。服务器时间包括生成挑战及 \code{server_finish()}。总时间扣除这两项后计入“客户端及其他”，包括客户端计算、消息复制和句柄清理。各列独立四舍五入。
-\sub{参数变化对认证时间的影响}
-\begin{center}
-{\small \keymark{marksA}{生成挑战}\quad\keymark{marksB}{TEMPO 绑定}\quad\keymark{marksC}{生成响应}\quad\keymark{marksD}{验证与清理}\par}\vspace{3pt}
-\begin{tikzpicture}[font=\small]
-\node at (11.55,.65) {合计};
-\node[left,font=\footnotesize] at (-.27,.65) {耗时（微秒）};
-\draw[guide] (0.0000,.35) -- (0.0000,-3.95);
-\node[font=\footnotesize] at (0.0000,.65) {0};
-\draw[guide] (2.0500,.35) -- (2.0500,-3.95);
-\node[font=\footnotesize] at (2.0500,.65) {100};
-\draw[guide] (4.1000,.35) -- (4.1000,-3.95);
-\node[font=\footnotesize] at (4.1000,.65) {200};
-\draw[guide] (6.1500,.35) -- (6.1500,-3.95);
-\node[font=\footnotesize] at (6.1500,.65) {300};
-\draw[guide] (8.2000,.35) -- (8.2000,-3.95);
-\node[font=\footnotesize] at (8.2000,.65) {400};
-\draw[guide] (10.2500,.35) -- (10.2500,-3.95);
-\node[font=\footnotesize] at (10.2500,.65) {500};
-\node[left] at (-.08,-0.2000) {ML-KEM-512};
-\path[fill=white,postaction={marksA}] (0.00000,-0.5900) rectangle (0.39787,0.1900);
-\path[fill=white,postaction={marksB}] (0.39787,-0.5900) rectangle (7.62236,0.1900);
-\node[fill=white,inner sep=2.5pt] at (4.0101,-0.2000) {86.5\%};
-\path[fill=white,postaction={marksC}] (7.62236,-0.5900) rectangle (8.30931,0.1900);
-\path[fill=white,postaction={marksD}] (8.30931,-0.5900) rectangle (8.34868,0.1900);
-\node at (11.55,-0.2000) {407.25};
-\node[left] at (-.08,-1.7800) {ML-KEM-768};
-\path[fill=white,postaction={marksA}] (0.00000,-2.1700) rectangle (0.62307,-1.3900);
-\path[fill=white,postaction={marksB}] (0.62307,-2.1700) rectangle (7.84101,-1.3900);
-\node[fill=white,inner sep=2.5pt] at (4.2320,-1.7800) {81.4\%};
-\path[fill=white,postaction={marksC}] (7.84101,-2.1700) rectangle (8.82148,-1.3900);
-\path[fill=white,postaction={marksD}] (8.82148,-2.1700) rectangle (8.86507,-1.3900);
-\node at (11.55,-1.7800) {432.44};
-\node[left] at (-.08,-3.3600) {ML-KEM-1024};
-\path[fill=white,postaction={marksA}] (0.00000,-3.7500) rectangle (0.91791,-2.9700);
-\path[fill=white,postaction={marksB}] (0.91791,-3.7500) rectangle (8.15837,-2.9700);
-\node[fill=white,inner sep=2.5pt] at (4.5381,-3.3600) {75.7\%};
-\path[fill=white,postaction={marksC}] (8.15837,-3.7500) rectangle (9.51436,-2.9700);
-\path[fill=white,postaction={marksD}] (9.51436,-3.7500) rectangle (9.56692,-2.9700);
-\node at (11.55,-3.3600) {466.68};
-\end{tikzpicture}
-\figtitle{phase}{不同凭据参数下的认证阶段耗时与 TEMPO 绑定占比}
-\end{center}
-凭据参数从 ML-KEM-512 调至 ML-KEM-1024 后，认证均值从 407.25 变为 466.68 微秒。生成挑战和响应的合计用时从 52.92 变为 110.92 微秒。绑定使用固定参数，三组绑定均值相差至多 1.10 微秒，所占比例从 86.53\% 变为 75.7\%。
+\figtitle{pct}{首次注册和重启后登录的时延分布（第 5 至第 95 百分位）}
+\par\endgroup
 
-\newtopic{独立 WebAuthn 认证}
-独立认证使用已注册凭据，计时涵盖挑战生成、响应准备、认证器处理和服务器验证。每批按阶段处理 200 个会话，各阶段用时除以会话数得到单次均值。表~\ref{tab:t5} 末列列出同组进程内组合认证均值。
-\par\begingroup\small\centering
-\tabletitle{t5}{分批计时的独立认证与组合认证（微秒）}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 认证器 & 客户端 & 服务器 & 独立认证 & 组合认证\\\midrule
-512 & 26.33 & 0.23 & 21.75 & 48.31 & 407.25 \\
-768 & 40.64 & 0.32 & 34.85 & 75.81 & 432.44 \\
-1024 & 57.61 & 0.32 & 50.31 & 108.23 & 466.68 \\
-\bottomrule\end{tabularx}\par\endgroup
-服务器用时为生成挑战与验证响应之和。客户端校验站点并准备响应字段，认证器完成凭据处理。默认参数下，客户端每批的单次平均用时为 0.24 至 0.40 微秒。
+每批有 80 次登录，五批登录时延的中位数介于 4.164 和 4.380 毫秒之间。400 次登录中，380 次在 4.710 毫秒内完成，1 次超过 10 毫秒，最长一次为 16.057 毫秒。
 
-\sub{两种独立认证计时方法}
+\clearpage\sub{各阶段的运行时间}\label{sec:stages}
+单进程实验每轮先注册，再用内存中的凭据完成认证。两次操作均模拟认证器上电初始化（Reboot），只有首次注册时才执行 PIN 初始化配置（Setup）。
+
+\tid{api} 汇总各项平均运行时间，不含进程启动、通信和文件读写。客户端通过 CTAP 的 Auth 授权命令，认证器通过 Validate 核验命令。
 \par\begingroup\small\centering
-\tabletitle{webtests}{独立认证平均用时（微秒）}
-\begin{tabularx}{.98\linewidth}{@{}Xrr@{}}\toprule 参数组 & 分批计时（1,200 次） & 逐次计时（1,000 次）\\\midrule
-512 & 48.31 & 49.50 \\
-768 & 75.81 & 71.94 \\
-1024 & 108.23 & 101.13 \\
+\renewcommand{\arraystretch}{1.10}
+\tabletitle{api}{单进程各阶段平均运行时间（\mbox{ML-KEM-1024}，注册与认证各 500 次，单位为微秒）}
+\begin{tabularx}{.99\linewidth}{@{}lXrr@{}}\toprule
+阶段 & 主要操作 & 注册 & 认证\\\midrule
+上电初始化 & 认证器生成 P-384 临时密钥对 & 604.37 & 605.22\\
+PIN 初始化配置 & 协商密钥，加密传送 PIN，保存 PIN 哈希值 & 1,863.88 & —\\
+绑定（Bind） & 客户端与认证器运行 TEMPO，认证器核验密钥确认符 & 233.55 & 230.49\\
+\midrule 生成挑战 & 服务器生成注册或认证挑战 & 1.08 & 42.85\\
+构造并授权命令 & 客户端构造命令并计算认证标签 $t$ & 1.12 & 5.79\\
+核验命令并响应 & 认证器核验标签、确认用户在场并生成响应 & 40.50 & 55.56\\
+组装完整响应 & 客户端补入挑战和令牌绑定状态 $tb$ & 0.04 & 0.02\\
+核验完整响应 & 服务器登记凭据或检查验证符 $\sigma$ 和计数器 & 0.97 & 2.51\\
+\midrule 合计 & 各阶段平均运行时间之和 & 2,745.52 & 942.44\\
 \bottomrule\end{tabularx}\par\endgroup
-分批计时每批注册 200 份凭据，每份使用一次。逐次计时复用同一凭据，每次更新挑战和连接状态。下章的签名对照采用逐次计时结果。
-\sub{进程内组合认证的批次差异}
-\par\begingroup\small\centering
-\tabletitle{t7}{进程内组合认证各批次均值（微秒，每批 200 次）}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrrr@{}}\toprule 参数组 & 第一批 & 第二批 & 第三批 & 第四批 & 第五批 & 第六批\\\midrule
-512 & 412.85 & 410.58 & 406.15 & 404.89 & 404.25 & 404.80 \\
-768 & 447.08 & 428.19 & 427.95 & 430.80 & 429.04 & 431.59 \\
-1024 & 484.74 & 469.64 & 463.99 & 462.30 & 459.42 & 459.99 \\
-\bottomrule\end{tabularx}\par\endgroup
-默认参数下，批均值为 459.42 至 484.74 微秒。单次操作的 P95 和最大值见表~\ref{tab:t2}。
-\clearpage\section{独立认证的计算开销比较}
-\sub{测试方法}\label{sigtest}
-每种方案预热 30 次，再对同一凭据连续完成 1,000 次认证。KEM 的单、双因子模式轮换先后顺序，签名方案按算法逐组计时。计时包括挑战生成、客户端准备、认证器响应和服务器验证。注册、PIN 授权、消息编解码、进程通信和特征提取均在计时范围之外。
+
+注册阶段，PIN 初始化配置平均用时 1,863.88 微秒，占总运行时间的 67.9\%。认证阶段省去这一步，上电初始化和绑定合计占总运行时间的 88.7\%。
+\sub{凭据参数对运行时间的影响}\label{sec:ranks}
+注册时，测量程序将待测凭据参数列为首选，认证时沿用该参数。每组实验只改变凭据参数，其余配置相同。
 
 \par\begingroup\small\centering
-\tabletitle{comparisons}{单因子方案与签名方案的独立认证平均用时（微秒）}
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.4}
-\begin{tabularx}{.99\linewidth}{@{}lXrrrr@{}}\toprule
-类别 & 方案 & 认证器 $T$ & 客户端 $C$ & 服务器 $S$ & 总耗时\\\midrule
-1 & \textbf{ML-KEM-512} & 27.02 & 0.24 & 22.24 & 49.50 \\
-2* & Dilithium2 & 173.08 & 0.24 & 43.49 & 216.81 \\
-1 & Falcon-512 & 2456.47 & 0.23 & 25.59 & 2482.28 \\
-1 & SPHINCS+ 128f & 24697.81 & 0.43 & 1467.45 & 26165.70 \\
-\midrule 3 & \textbf{ML-KEM-768} & 38.94 & 0.25 & 32.75 & 71.94 \\
-3 & Dilithium3 & 274.75 & 0.24 & 67.45 & 342.44 \\
-3 & SPHINCS+ 192f & 41901.26 & 0.78 & 2245.06 & 44147.09 \\
-\midrule 5 & \textbf{ML-KEM-1024} & 54.40 & 0.25 & 46.48 & 101.13 \\
-5 & Dilithium5 & 346.47 & 0.26 & 110.53 & 457.27 \\
-5 & Falcon-1024 & 5462.72 & 0.26 & 52.41 & 5515.39 \\
-5 & SPHINCS+ 256f & 84980.55 & 0.66 & 2253.15 & 87234.37 \\
+\renewcommand{\arraystretch}{1.14}
+\tabletitle{ranks}{三档凭据参数下的平均运行时间（单进程，单位为微秒）}
+\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
+& \multicolumn{2}{c}{各阶段合计} & \multicolumn{3}{c@{}}{认证阶段分项}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+凭据参数 & 注册 & 认证 & 上电初始化 & 绑定 & 生成挑战至核验响应\\\midrule
+\mbox{ML-KEM-512} & 2,717.27 & 881.02 & 599.56 & 230.22 & 51.24\\
+\mbox{ML-KEM-768} & 2,719.23 & 909.38 & 602.93 & 231.15 & 75.30\\
+\mbox{ML-KEM-1024} & 2,745.52 & 942.44 & 605.22 & 230.49 & 106.73\\
 \bottomrule\end{tabularx}\par\endgroup
-加粗行采用本报告的单因子方案。Dilithium2 属于类别 2，星号表示将它列在首组供跨类别参考。Falcon 无类别 3 参数。SPHINCS+ 采用 SHAKE 的 128f、192f、256f simple 参数。
 
-\sub{各参与方的计时边界}
-认证器生成应答，客户端校验站点并准备消息，服务器生成挑战并验证响应。签名方案由认证器对认证数据和客户端数据摘要签名，服务器验签。单因子 KEM 方案和签名方案分别对客户端准备与认证器处理计时。
+认证时，服务器封装密钥并生成挑战，认证器解封装后生成验证符~$\sigma$。从 \mbox{ML-KEM-512} 换到 \mbox{ML-KEM-1024}，\tid{api} 中“生成挑战”和“核验命令并响应”的平均运行时间之和由 46.00 微秒增至 98.41 微秒。上电初始化约需 600 微秒，绑定约需 230 微秒。
 
-每轮核对 $RT(T)+RT(C)+RT(S)$ 与总耗时。先按纳秒求均值，再换算为微秒。部分客户端操作只有数百纳秒，微小差异需结合计时器分辨率解读。
+\clearpage\section{通信与存储开销}\label{sec:resource}
+\sub{注册与认证的通信开销}\label{sec:wire}
+通信开销（CC）包括 WebAuthn~2 的四条报文、CTAP 的三条绑定消息和命令认证标签。首次注册另计两条 PIN 初始化配置消息。
 
-\newtopic{认证器与三方总耗时}
-图~\ref{fig:ratio} 以同组 ML-KEM 的用时为基准。每个点为签名方案耗时均值除以本组基准均值。比值为 2 表示该项签名方案平均用时为基准的两倍。
-\begin{center}
-{\small \tikz[baseline=-.5pt]\fill[accent](0,0)circle(2.9pt);\quad 认证器耗时比
-\qquad\tikz[baseline=-.5pt]\draw[line width=.85pt,fill=white](0,0)circle(2.65pt);\quad 三方总耗时比\par}
-\vspace{3mm}
-\begin{tikzpicture}[font=\small,inner sep=1.3pt]
-\node[anchor=west] at (0,.88) {参数};
-\node[anchor=west] at (1.25,.88) {签名方案};
-\node at (12.08,.88) {认证器};
-\node at (14.33,.88) {总耗时};
-\draw[guide] (4.350,.43) -- (4.350,-6.05);
-\node at (4.350,.88) {$10^{0}$};
-\draw[guide] (5.962,.43) -- (5.962,-6.05);
-\node at (5.962,.88) {$10^{1}$};
-\draw[guide] (7.575,.43) -- (7.575,-6.05);
-\node at (7.575,.88) {$10^{2}$};
-\draw[guide] (9.188,.43) -- (9.188,-6.05);
-\node at (9.188,.88) {$10^{3}$};
-\draw[guide] (10.800,.43) -- (10.800,-6.05);
-\node at (10.800,.88) {$10^{4}$};
-\node[anchor=west,font=\small\bfseries] at (0,-0.000) {512};
-\node[anchor=west] at (1.25,-0.000) {Dilithium2$^{*}$};
-\draw[black!50,line width=.75pt] (5.651,-0.000) -- (5.384,-0.000);
-\fill[accent] (5.651,-0.000) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (5.384,-0.000) circle (2.65pt);
-\node[anchor=east] at (12.93,-0.000) {6.41};
-\node[anchor=east] at (15.15,-0.000) {4.38};
-\node[anchor=west] at (1.25,-0.710) {Falcon-512};
-\draw[black!50,line width=.75pt] (7.508,-0.710) -- (7.092,-0.710);
-\fill[accent] (7.508,-0.710) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (7.092,-0.710) circle (2.65pt);
-\node[anchor=east] at (12.93,-0.710) {90.91};
-\node[anchor=east] at (15.15,-0.710) {50.15};
-\node[anchor=west] at (1.25,-1.420) {SPHINCS+ 128f};
-\draw[black!50,line width=.75pt] (9.125,-1.420) -- (8.741,-1.420);
-\fill[accent] (9.125,-1.420) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (8.741,-1.420) circle (2.65pt);
-\node[anchor=east] at (12.93,-1.420) {913.99};
-\node[anchor=east] at (15.15,-1.420) {528.60};
-\draw[guide] (0,-1.940) -- (15.35,-1.940);
-\node[anchor=west,font=\small\bfseries] at (0,-2.450) {768};
-\node[anchor=west] at (1.25,-2.450) {Dilithium3};
-\draw[black!50,line width=.75pt] (5.718,-2.450) -- (5.443,-2.450);
-\fill[accent] (5.718,-2.450) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (5.443,-2.450) circle (2.65pt);
-\node[anchor=east] at (12.93,-2.450) {7.06};
-\node[anchor=east] at (15.15,-2.450) {4.76};
-\node[anchor=west] at (1.25,-3.160) {SPHINCS+ 192f};
-\draw[black!50,line width=.75pt] (9.239,-3.160) -- (8.846,-3.160);
-\fill[accent] (9.239,-3.160) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (8.846,-3.160) circle (2.65pt);
-\node[anchor=east] at (12.93,-3.160) {1076.02};
-\node[anchor=east] at (15.15,-3.160) {613.66};
-\draw[guide] (0,-3.680) -- (15.35,-3.680);
-\node[anchor=west,font=\small\bfseries] at (0,-4.190) {1024};
-\node[anchor=west] at (1.25,-4.190) {Dilithium5};
-\draw[black!50,line width=.75pt] (5.647,-4.190) -- (5.407,-4.190);
-\fill[accent] (5.647,-4.190) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (5.407,-4.190) circle (2.65pt);
-\node[anchor=east] at (12.93,-4.190) {6.37};
-\node[anchor=east] at (15.15,-4.190) {4.52};
-\node[anchor=west] at (1.25,-4.900) {Falcon-1024};
-\draw[black!50,line width=.75pt] (7.578,-4.900) -- (7.150,-4.900);
-\fill[accent] (7.578,-4.900) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (7.150,-4.900) circle (2.65pt);
-\node[anchor=east] at (12.93,-4.900) {100.41};
-\node[anchor=east] at (15.15,-4.900) {54.54};
-\node[anchor=west] at (1.25,-5.610) {SPHINCS+ 256f};
-\draw[black!50,line width=.75pt] (9.500,-5.610) -- (9.084,-5.610);
-\fill[accent] (9.500,-5.610) circle (2.9pt);
-\draw[black,line width=.85pt,fill=white] (9.084,-5.610) circle (2.65pt);
-\node[anchor=east] at (12.93,-5.610) {1562.06};
-\node[anchor=east] at (15.15,-5.610) {862.59};
-\end{tikzpicture}
-\figtitle{ratio}{独立认证时间比（签名方案 / 单因子方案，横轴为对数刻度）}
-\end{center}
-图中左列 512、768、1024 表示作为基准的 ML-KEM 参数。星号一行只用于跨类别观察。其余七组对照中，签名方案的三方总耗时为对应单因子方案的 4.52 至 862.59 倍。
-
-\sub{类别 5 的计算开销}
-ML-KEM-1024 的认证器平均用时为 54.40 微秒，Dilithium5 为 346.47 微秒。两者的服务器均值分别为 46.48 和 110.53 微秒。三方合计，Dilithium5 用时为 ML-KEM-1024 的 4.52 倍。
-
-\sub{认证因子与验证条件}
-两组方案都由认证器持有凭据私钥。KEM 方案使用解封装所得密钥生成验证符，签名方案使用私钥生成签名。单因子组合协议中的 PIN 用于本地命令授权，独立认证计时不包括这个步骤。
-
-
-\clearpage\section{通信开销}
-\sub{注册与认证的消息组成}
-客户端与认证器交换绑定请求和应答，随后发送带有认证标签的命令。表~\ref{tab:t8} 按照实际发送方向统计协议字段，命令末尾的 32 字节认证标签单列。单因子挑战不附带站点公钥。
 \par\begingroup\small\centering
-\tabletitle{t8}{ML-KEM-1024 下各消息的逻辑长度（字节）}
-\begin{tabularx}{.98\linewidth}{@{}lXrr@{}}\toprule 方向 & 消息 & 注册 & 认证\\\midrule
-S 到 C & 挑战 & 98 & 1666 \\
-C 到 T & 绑定请求 & 1312 & 1312 \\
-T 到 C & 绑定应答 & 1152 & 1152 \\
-C 到 T & 命令消息 & 132 & 1700 \\
-C 到 T & 命令认证标签 & 32 & 32 \\
-T 到 C & 认证器响应消息 & 1674 & 138 \\
-C 到 S & 提交的响应 & 1739 & 203 \\
-合计 & 组合协议逻辑通信量 & 6139 & 6203 \\
+\renewcommand{\arraystretch}{1.10}
+\tabletitle{traffic}{注册与认证的单次通信开销（\mbox{ML-KEM-1024}，单位为字节）}
+\begin{tabularx}{.99\linewidth}{@{}lXrr@{}}\toprule
+消息 & 传输方向 & 注册 & 认证\\\midrule
+PIN 初始化配置 & 认证器与客户端 & 306 & —\\
+绑定 & 客户端与认证器 & 2,400 & 2,400\\
+命令认证标签 $t$ & 客户端 $\to$ 认证器 & 32 & 32\\
+\midrule 挑战 & 服务器 $\to$ 客户端 & 82 & 1,613\\
+命令 & 客户端 $\to$ 认证器 & 88 & 1,613\\
+设备响应 & 认证器 $\to$ 客户端 & 1,649 & 138\\
+完整响应 & 客户端 $\to$ 服务器 & 1,713 & 202\\
+\midrule 总通信开销 & & 6,270 & 5,998\\
 \bottomrule\end{tabularx}\par\endgroup
-首次配置的五条协议消息合计 $1216+1088+32+80+32=2448$ 字节，每台设备首次配置时单独计量。
-\begin{center}
-{\small \keymark{marksA}{S $\to$ C}\qquad\keymark{marksB}{C $\to$ T}\qquad\keymark{marksC}{T $\to$ C}\qquad\keymark{marksD}{C $\to$ S}\par}\vspace{2pt}
-\begin{tikzpicture}[font=\small]
-\node at (11.55,.65) {合计};
-\node[left,font=\footnotesize] at (-.27,.65) {通信量（字节）};
-\draw[guide] (0.0000,.35) -- (0.0000,-5.2);
-\node[font=\footnotesize] at (0.0000,.65) {0};
-\draw[guide] (1.4643,.35) -- (1.4643,-5.2);
-\node[font=\footnotesize] at (1.4643,.65) {1000};
-\draw[guide] (2.9286,.35) -- (2.9286,-5.2);
-\node[font=\footnotesize] at (2.9286,.65) {2000};
-\draw[guide] (4.3929,.35) -- (4.3929,-5.2);
-\node[font=\footnotesize] at (4.3929,.65) {3000};
-\draw[guide] (5.8571,.35) -- (5.8571,-5.2);
-\node[font=\footnotesize] at (5.8571,.65) {4000};
-\draw[guide] (7.3214,.35) -- (7.3214,-5.2);
-\node[font=\footnotesize] at (7.3214,.65) {5000};
-\draw[guide] (8.7857,.35) -- (8.7857,-5.2);
-\node[font=\footnotesize] at (8.7857,.65) {6000};
-\draw[guide] (10.2500,.35) -- (10.2500,-5.2);
-\node[font=\footnotesize] at (10.2500,.65) {7000};
-\node[left] at (-1.18,-0.505) {512};
-\node[left] at (-.08,-0.1200) {注册};
-\path[fill=white,postaction={marksA}] (0.00000,-0.4200) rectangle (0.14350,0.1800);
-\path[fill=white,postaction={marksB}] (0.14350,-0.4200) rectangle (2.30479,0.1800);
-\path[fill=white,postaction={marksC}] (2.30479,-0.4200) rectangle (5.31829,0.1800);
-\path[fill=white,postaction={marksD}] (5.31829,-0.4200) rectangle (6.74011,0.1800);
-\node at (11.55,-0.1200) {4603};
-\node[left] at (-.08,-0.8900) {认证};
-\path[fill=white,postaction={marksA}] (0.00000,-1.1900) rectangle (1.26807,-0.5900);
-\path[fill=white,postaction={marksB}] (1.26807,-1.1900) rectangle (4.55393,-0.5900);
-\path[fill=white,postaction={marksC}] (4.55393,-1.1900) rectangle (6.44286,-0.5900);
-\path[fill=white,postaction={marksD}] (6.44286,-1.1900) rectangle (6.74011,-0.5900);
-\node at (11.55,-0.8900) {4603};
-\node[left] at (-1.18,-2.505) {768};
-\node[left] at (-.08,-2.1200) {注册};
-\path[fill=white,postaction={marksA}] (0.00000,-2.4200) rectangle (0.14350,-1.8200);
-\path[fill=white,postaction={marksB}] (0.14350,-2.4200) rectangle (2.30479,-1.8200);
-\path[fill=white,postaction={marksC}] (2.30479,-2.4200) rectangle (5.88057,-1.8200);
-\path[fill=white,postaction={marksD}] (5.88057,-2.4200) rectangle (7.86468,-1.8200);
-\node at (11.55,-2.1200) {5371};
-\node[left] at (-.08,-2.8900) {认证};
-\path[fill=white,postaction={marksA}] (0.00000,-3.1900) rectangle (1.73664,-2.5900);
-\path[fill=white,postaction={marksB}] (1.73664,-3.1900) rectangle (5.49107,-2.5900);
-\path[fill=white,postaction={marksC}] (5.49107,-3.1900) rectangle (7.38000,-2.5900);
-\path[fill=white,postaction={marksD}] (7.38000,-3.1900) rectangle (7.67725,-2.5900);
-\node at (11.55,-2.8900) {5243};
-\node[left] at (-1.18,-4.505) {1024};
-\node[left] at (-.08,-4.1200) {注册};
-\path[fill=white,postaction={marksA}] (0.00000,-4.4200) rectangle (0.14350,-3.8200);
-\path[fill=white,postaction={marksB}] (0.14350,-4.4200) rectangle (2.30479,-3.8200);
-\path[fill=white,postaction={marksC}] (2.30479,-4.4200) rectangle (6.44286,-3.8200);
-\path[fill=white,postaction={marksD}] (6.44286,-4.4200) rectangle (8.98925,-3.8200);
-\node at (11.55,-4.1200) {6139};
-\node[left] at (-.08,-4.8900) {认证};
-\path[fill=white,postaction={marksA}] (0.00000,-5.1900) rectangle (2.43950,-4.5900);
-\path[fill=white,postaction={marksB}] (2.43950,-5.1900) rectangle (6.89679,-4.5900);
-\path[fill=white,postaction={marksC}] (6.89679,-5.1900) rectangle (8.78571,-4.5900);
-\path[fill=white,postaction={marksD}] (8.78571,-5.1900) rectangle (9.08296,-4.5900);
-\node at (11.55,-4.8900) {6203};
-\end{tikzpicture}
-\figtitle{traffic}{各方向的逻辑通信量。S 为服务器，C 为客户端，T 为认证器}
-\end{center}
 
-\newtopic{协议字段、分角色接口与三进程传输量}
-WebAuthn 统计挑战、命令主体、认证器应答和提交给服务器的响应。CTAP 统计绑定请求、绑定应答和命令认证标签，每次共 $1312+1152+32=2496$ 字节。二者相加得到组合协议的逻辑通信量 $CC(T+C+S)$。
+认证阶段，服务器发送的挑战和客户端发送的命令各为 1,613 字节，两者合计占通信开销的 53.8\%。绑定消息和命令认证标签共 2,432 字节，占 40.5\%。
+
+注册和认证时，本地套接字分别写入 6,315 和 6,043 字节。比\tid{traffic} 多出的 45 字节中，32 字节是客户端另发给服务器的令牌绑定状态 $tb$，13 字节用于进程控制。
+
+\sub{凭据参数对通信开销的影响}
+改变凭据参数时，CTAP 的通信开销不变。\tid{wire} 单列挑战、命令、设备响应和完整响应四条报文的长度之和。
+
 \par\begingroup\small\centering
-\tabletitle{t9}{同一次操作在各统计范围内的通信量（字节）}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{.98\linewidth}{@{}lXrrrrr@{}}\toprule 参数组 & 操作 & WebAuthn & CTAP & 组合协议 & 分角色接口 & 三进程示例\\\midrule
-512 & 注册 & 2107 & 2496 & 4603 & 4603 & 4660 \\
-512 & 认证 & 2107 & 2496 & 4603 & 4603 & 4660 \\
-768 & 注册 & 2875 & 2496 & 5371 & 5371 & 5428 \\
-768 & 认证 & 2747 & 2496 & 5243 & 5243 & 5300 \\
-1024 & 注册 & 3643 & 2496 & 6139 & 6139 & 6196 \\
-1024 & 认证 & 3707 & 2496 & 6203 & 6203 & 6260 \\
+\renewcommand{\arraystretch}{1.18}
+\tabletitle{wire}{三档凭据参数下的通信开销（字节）}
+\begin{tabularx}{.99\linewidth}{@{}Xrrrr@{}}\toprule
+& \multicolumn{2}{c}{注册阶段} & \multicolumn{2}{c@{}}{认证阶段}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+凭据参数 & 四条报文合计 & 总通信开销 & 四条报文合计 & 总通信开销\\\midrule
+\mbox{ML-KEM-512} & 1,996 & 4,734 & 1,966 & 4,398\\
+\mbox{ML-KEM-768} & 2,764 & 5,502 & 2,606 & 5,038\\
+\mbox{ML-KEM-1024} & 3,532 & 6,270 & 3,566 & 5,998\\
 \bottomrule\end{tabularx}\par\endgroup
-\sub{默认参数下的认证通信量}
-封装密文长为 $Q$ 字节。独立认证的四段有效字段合计为 $571+2Q$ 字节。取 $Q=1568$ 时，两段密文分别出现在挑战和命令中，WebAuthn 共 3707 字节。加上 CTAP 的 2496 字节，得到 6203 字节。
 
-\textbf{分角色接口}\quad 单因子挑战中的字段均已计入协议通信量。默认参数下，分角色接口在注册与认证中分别传递 6139 和 6203 字节。
+从 \mbox{ML-KEM-512} 换到 \mbox{ML-KEM-1024}，公钥增加 768 字节，封装密文增加 800 字节。注册时设备响应和完整响应各携带一次公钥，合计增加 1,536 字节。认证时挑战和命令各携带一次密文，合计增加 1,600 字节。
+\clearpage\sub{每个账户的存储空间}\label{sec:storage}
+为复用已注册的凭据，认证器和服务器各自保留一份加密记录和对应的存储密钥。\tid{files} 列出时延实验中每个账户在 \code{credentials/} 目录下保存的文件。
 
-\textbf{三进程示例}\quad \code{roles_ipc.c} 每条消息加 1 字节类型和 2 字节长度，共 10 条。控制消息 \code{START} 和 \code{OPEN} 各含 13 字节，\code{READY} 为空，\code{RESULT} 占 1 字节。每次成功操作增加 $10\times3+2\times13+1=57$ 字节。因此注册共传递 6196 字节，认证共传递 6260 字节。
-
-\textbf{进程内模拟}\quad \code{transact()} 的传输回调只经过挑战、绑定请求、绑定应答和提交的响应。默认参数下认证回调记录 4333 字节，其余字段在进程内传递。
-
-\clearpage\section{存储开销}
-\sub{每份凭据的长期字段}
-公钥、私钥和封装密文长度分别记作 $P$、$K$ 和 $Q$。认证器保存私钥、三个 32 字节标识或摘要及 8 字节计数器，共 $K+104$ 字节。服务器保存公钥、两个标识及计数器，共 $P+72$ 字节。
 \par\begingroup\small\centering
-\tabletitle{t10}{密钥、封装密文及单份凭据的字段长度（字节）}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & $P$ & $K$ & $Q$ & 认证器凭据 & 服务器凭据\\\midrule
-512 & 800 & 1632 & 768 & 1736 & 872 \\
-768 & 1184 & 2400 & 1088 & 2504 & 1256 \\
-1024 & 1568 & 3168 & 1568 & 3272 & 1640 \\
+\renewcommand{\arraystretch}{1.25}
+\tabletitle{files}{注册后每个账户保存的文件及其长度}
+\begin{tabularx}{.99\linewidth}{@{}lXr@{}}\toprule
+文件名 & 保存的内容 & 长度（字节）\\\midrule
+\code{device.state} & PIN 哈希值、凭据私钥和计数器等 & 3,411\\
+\code{device.key} & 设备记录的存储密钥 & 32\\
+\code{account.state} & 服务器登记的凭据公钥、凭据标识符和计数器等 & 8,097\\
+\code{account.key} & 账户记录的存储密钥 & 32\\
+\midrule 合计 & 一个账户、一份凭据 & 11,572\\
 \bottomrule\end{tabularx}\par\endgroup
-\sub{设备、站点和账户的加密快照}
-快照按 \code{src/state.c} 的格式序列化，含 24 字节随机数和 16 字节认证标签。两种模式共用快照格式。单因子快照也为盲化因子和参考特征密文预留空间，因此所需缓冲区大于表~\ref{tab:t10} 中的凭据字段长度。
-\par\begingroup\small\centering
-\tabletitle{t11}{保存接口所需的快照缓冲区长度（字节）}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{.98\linewidth}{@{}Xrrrrr@{}}\toprule 参数组 & 首份设备快照 & 每增一项 & 共享站点 & 每个共享账户 & 独立账户\\\midrule
-512 & 1907 & 1802 & 2507 & 1848 & 4284 \\
-768 & 2675 & 2570 & 3659 & 2552 & 6140 \\
-1024 & 3443 & 3338 & 4811 & 3416 & 8156 \\
-\bottomrule\end{tabularx}\par\endgroup
-\sub{多凭据与多账户的容量估算}
-默认参数下，设备有 $m\geq 1$ 个凭据位置，快照占 $3443+(m-1)\times3338$ 字节。删除中间凭据后，保留的空位仍占用空间。调用 \code{device_records_size(d)} 可查询当前设备需要的缓冲区长度。
 
-同一站点的 $n$ 个账户合计占 $4811+n\times3416$ 字节。以 100 个账户为例，共享站点需 346411 字节，逐个保存独立账户需 815600 字节。应用可通过 \code{site_blob_size()}、\code{account_blob_size()} 和 \code{server_blob_size()} 查询站点、共享账户和独立账户的快照长度。存储密钥、可信版本号和应用索引另行管理。
+两种认证模式共用同一种记录格式。设备记录和账户记录按最大参数集预留空间，单因子模式也保留了生物特征相关字段。表中计入了这部分预留空间。
 
-% 单因子报告
-\clearpage\section{测试与复现}
-\sub{归档重建}
-在“源码”目录运行以下命令，核对归档文件并从原始记录重建报告。重建无需重新计时或提供特征原文。
+程序在原记录中更新计数。200 个账户在两次登录后，各文件长度均与注册时相同。
+\section{评估结论}\label{sec:conclusion}
+
+200 个单因子账户均可在程序重启后复用原凭据，400 次登录均成功。输入错误 PIN 时，认证器在绑定阶段终止操作。使用原 PIN 重试后，服务器接受登录，两端计数保持一致。
+
+三进程实验采用 \mbox{ML-KEM-1024}，首次注册和重启后登录的端到端时延中位数分别为 6.903 和 4.255 毫秒。登录时省去首次配置 PIN 的开销。单进程实验中，上电初始化和绑定合计占认证阶段总运行时间的 88.7\%。
+
+凭据参数主要影响服务器生成挑战和认证器处理命令的运行时间。由 \mbox{ML-KEM-512} 换为 \mbox{ML-KEM-1024}，认证阶段的单进程总运行时间由 881.02 微秒增至 942.44 微秒，增幅为 7.0\%。通信开销由 4,398 字节增至 5,998 字节，增幅为 36.4\%。
+
+在默认的 \mbox{ML-KEM-1024} 配置下，每个账户的文件共 11,572 字节。重复登录时，两端只更新已有记录，文件长度保持不变。
+\clearpage\appendix
+\ctexset{section/name={附录\space,},section/number=\Alph{section}}
+\section{实验复核与复现}\label{sec:appendix}
+\sub{从测量记录复算结果}
+解压评估包，在包含 \code{源码/} 和 \code{性能评估/} 的目录执行下列命令。前两条命令校验源码和评估文件。第三条使用 Python 3.10 或更高版本，从随包记录复算结果。
+
+\fvset{listparameters={\setlength{\topsep}{3pt}\setlength{\partopsep}{0pt}}}
 \begin{sig}
-(cd results && shasum -a 256 -c SHA256SUMS)
-make single-archive
-make single-pdf
+(cd 源码 && shasum -a 256 -c ../性能评估/实验/source.sha256)
+(cd 性能评估 && shasum -a 256 -c SHA256SUMS)
+python3 性能评估/实验/summary.py 性能评估/记录
 \end{sig}
-输出为 \code{build/single-performance.tex} 和同名 PDF。两份报告可用 \code{make archive} 和 \code{make pdf} 一并重建。
 
-\sub{核对源码版本}
 \par\begingroup\small\centering
-\tabletitle{sources}{测量所用源码摘要及核对命令}
-\begin{tabularx}{.99\linewidth}{@{}lXl@{}}\toprule
-记录 & SHA-256 前 16 位 & 命令\\\midrule
-归档主实验 & \code{1362bff655dd1f5a} & \code{sh tools/check-meta.sh --archive-source}\\
-三进程注册与认证 & \code{d021dd00ae9bd1df} & \code{sh tools/check-meta.sh --roles-source}\\
+\renewcommand{\arraystretch}{1.08}
+\tabletitle{logs}{测量记录与主要图表的对应关系}
+\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
+记录文件 & 对应结果 & 记录内容\\\midrule
+\code{pin.csv} & \tid{decisions} & PIN 重试的用户在场确认、服务器判定和两端计数。\\
+\code{cli.csv} & \tid{cli}、\fid{pct} & 两种模式共 1,200 条命令的时延、批次及计数。\\
+\code{api.csv} & 表~\ref{tab:api}~至表~\ref{tab:wire} & 两种模式、三档参数共 6,000 条运行时间和消息长度记录。\\
+\code{sockets.csv} & \refsec{wire} & 本机套接字各次写入的长度。\\
+\code{files.csv} & \tid{files} & 各账户文件的长度，注册和登录后分别核对。\\
 \bottomrule\end{tabularx}\par\endgroup
-\code{--archive-source} 先核对交付文件，再返回原始测量版本摘要。\code{--source} 计算当前主实验源码摘要。三进程补测源码的完整摘要见 \code{roles/meta.json} 中。
 
-\sub{本机重新测量}
-使用 C11 编译器、Make、CMake 3.20 及以上、Python 3.8 及以上、XeLaTeX、ctex 和 pgfplots。\code{make single-reproduce} 包含以下步骤。
+\sub{计时与统计方法}
+用 \code{perf_counter_ns()} 记录端到端时延。将 $n$ 次时延按升序排列，在第 $1+p(n-1)$ 项处线性插值计算分位数。计算 P95 时，取 $p=0.95$。
+
+分段计时使用 \code{CLOCK_MONOTONIC_RAW}。两种模式与三档参数组成六组。每组预热 20 轮后测 5 批，每批 100 轮，每轮注册、登录各一次。合计和增幅均在舍入前计算。
+
+\tid{api} 中单因子登录的响应组装只需拼接已有字段。部分调用的计时读数为零，表中列出全部 500 次的平均值。
+
+\sub{重新运行实验}
+解压到路径不含空格的目录。准备 C11 编译器、Make、CMake 3.20 及以上版本、OpenSSL 3 开发文件、\code{tar} 和 \code{ar}。可用 \code{OPENSSL_ROOT_DIR} 指定 OpenSSL 安装路径。
+
 \begin{sig}
-make test
-make roles-timing
-make single-timing
-make webauthn
-make signatures
-make single-report
-make single-pdf
+sh 性能评估/实验/run.sh
 \end{sig}
-单因子复测使用合成输入。独立认证对照会同时采集两种模式的计时，每份报告选取本模式的结果。
-
-\clearpage\sub{实验记录与复核方法}
-本报告的模式目录为 \code{results/single/}。原始归档在 \code{results/}，复测写入 \code{build/}。两种方式生成的报告同名，需要对照时先另存。
-\par\begingroup\small\centering
-\tabletitle{records}{测量记录与统计依据}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
-文件 & 记录与核对方法\\\midrule
-\code{roles/timing.csv} & 每种模式、每组参数各记录 1,200 次注册和认证。两列分别统计，同一行不代表同一凭据。\\
-\code{roles/meta.json} & 补测顺序、环境、时间、负载及摘要。\\
-模式目录的 \code{ipc.csv} & 默认参数首测的 6 批三进程认证，共 1,200 条。\\
-\code{combined.csv} & 模式目录下 3,600 条进程内记录。注册与认证各累加四个连续阶段，参与方用时已含在其中。\\
-\code{web.csv}、\code{meta.json} & 模式目录下 18 批独立认证的分段总时间，以及同目录三份 CSV 的摘要和运行环境。\\
-\code{web512.csv} 等 & 逐次独立认证，每组参数下两种模式各 1,000 次。\\
-\code{signatures.csv} & 八组签名参数的独立认证计时，每组 1,000 条。\\
-\bottomrule\end{tabularx}\par\endgroup
-各文件以纳秒记录耗时。逐次记录除以 1000 换算为微秒，分批记录还需除以该批会话数。重建时核对处理器、内存、操作系统、架构、编译条件和时钟。
-
-\section{评估结论}
-\textbf{三进程时延}\quad 默认参数下，注册平均 474.73 微秒，认证平均 521.04 微秒，认证 P95 为 557.96 微秒。首测与复测分别有 0 次和 1 次认证超过 1 毫秒，两次各测 1,200 次。
-
-\textbf{计算开销}\quad 进程内认证平均用时 466.68 微秒，TEMPO 绑定占 75.7\%。从 ML-KEM-512 调至 ML-KEM-1024，凭据参数改变了封装与解封装的计算量，绑定仍使用 ML-KEM-768。
-
-\textbf{独立认证}\quad 类别 5 的逐次计时中，单因子方案平均用时 101.13 微秒，Dilithium5 平均用时 457.27 微秒。
-
-\textbf{通信与存储}\quad 一次认证的协议字段共 6203 字节，分角色接口传递 6203 字节，三进程示例合计 6260 字节。设备每增加一个凭据位置，快照增加 3338 字节。同一站点每增加一个账户，快照增加 3416 字节。
-
+脚本编译程序并在 \code{源码/build/} 下新建结果目录，运行结束后显示路径。可按上表逐项核对复测结果。
 \end{document}

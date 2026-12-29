@@ -1,156 +1,59 @@
 #pragma once
-#include <stdbool.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stddef.h>
-typedef struct Device Device;
-typedef struct Server Server;
-typedef struct FidoSite FidoSite;
+#include <openssl/types.h>
+#include "pake.h"
 
-typedef enum {
-    FIDO_OK, FIDO_ARGUMENT, FIDO_STATE, FIDO_INIT, FIDO_PRESENCE,
-    FIDO_DENIED, FIDO_LOCKED, FIDO_INTERNAL, FIDO_UNCONFIRMED
-} FidoStatus;
-typedef bool (*Presence)(void *context,const char *rp,bool enroll);
-
-/* Initialize once before allocating objects. Serialize operations on each object. */
-FidoStatus fido_init(void);
-/* Credential profile of the linked library. The setup profile is fixed. */
-unsigned fido_credential_profile(void);
-Device *device_new(Presence check,void *context);
-Server *server_new(const char *rp,bool dual,unsigned threshold);
-void device_free(Device *);
-void server_free(Server *);
-
-/* Shared site policy and keys. Accounts retain their own references.
- * Serialize creation, release and snapshots of accounts sharing a site. */
-FidoSite *site_new(const char *rp, bool dual, unsigned threshold);
-void site_free(FidoSite *);
-Server *account_new(FidoSite *);
-
-/* Issuance simulates factory key generation. Publish the 32-byte fingerprint
- * via an authenticated inventory. device_new alone is for state restoration. */
-#define FIDO_SETUP_CONTEXT "urn:tempo:pin-setup"
-Device *device_issue(Presence,void *,uint8_t fingerprint[32]);
-
-typedef struct { size_t len; uint8_t data[8192]; } FidoFrame;
-
-/* First-use setup across separate processes. Only transfer data[0..len).
- * Start each side once. Use distinct input and output frames at each step.
- * Device start -> OFFER, client step -> KEM, device step -> PROOF.
- * Client step verifies PROOF and prepares RECORD. Confirm presence on the
- * device before sending RECORD. Device step commits and returns RECEIPT.
- * Always finish both live handles once, including on cancellation. */
-typedef struct SetupDevice SetupDevice;
-typedef struct SetupClient SetupClient;
-FidoStatus setup_device_start(Device *,SetupDevice **,FidoFrame *offer);
-FidoStatus setup_client_start(const uint8_t trusted_fingerprint[32],const char *client_pin,
-                              SetupClient **);
-FidoStatus setup_client_step(SetupClient *,const FidoFrame *in,FidoFrame *out);
-FidoStatus setup_device_step(SetupDevice *,const FidoFrame *in,FidoFrame *out);
-FidoStatus setup_device_confirm(SetupDevice *);
-/* Device finish reports the local write. After preparing RECORD a missing
- * or invalid receipt gives the client FIDO_UNCONFIRMED. Pass NULL to cancel. */
-FidoStatus setup_device_finish(SetupDevice *);
-FidoStatus setup_client_finish(SetupClient *,const FidoFrame *receipt);
-
-/* Registration and authentication across three processes (src/roles.c).
- * Start the device before requesting the challenge. The client and server
- * supply the same 32-byte channel binding for this connection. */
-/* Post-provisioning, synchronous, one outstanding operation per object.
- * Carry only data[0..len) across the transport, never the C structures.
- * The second successful device_step commits the credential or counter
- * before the device response leaves the authenticator. No server decision
- * is sent back to the device. Each finish consumes its own handle once. */
-typedef struct ServerOp ServerOp;
-typedef struct DeviceOp DeviceOp;
-typedef FidoStatus (*DeviceCall)(void *,const FidoFrame *,FidoFrame *);
-
-FidoStatus server_start(Server *,const uint8_t channel[32],bool enroll,ServerOp **,FidoFrame *);
-FidoStatus server_finish(ServerOp *,const FidoFrame *response); /* NULL response cancels */
-FidoStatus device_start(Device *,const char *rp,bool enroll,DeviceOp **);
-FidoStatus device_step(DeviceOp *,const FidoFrame *,FidoFrame *);
-/* Release local state. Returns FIDO_OK if a response was produced,
- * FIDO_DENIED on cancellation before reply. Never rolls back a credential. */
-FidoStatus device_finish(DeviceOp *);
-/* Alternative to device_finish. Optional changed output refers to persistent
- * device fields, including authorization attempts on interrupted operations. */
-FidoStatus device_finish_ex(DeviceOp *,bool *changed);
-/* The client uses the registered device fingerprint. Select single factor
- * with NULL/0, dual factor with 64 bytes. The two DeviceCall invocations
- * are synchronous. Record transport errors in ctx for application diagnostics.
- * On FIDO_OK, send the response and wait for the server decision. */
-FidoStatus client_respond(const char *rp,bool enroll,const char *pin,
-                          const uint8_t fingerprint[32],const uint8_t channel[32],
-                          const uint8_t *feature,size_t feature_len,const FidoFrame *challenge,
-                          DeviceCall call,void *ctx,FidoFrame *response);
-
-/* Slot 0 is selected initially. Select the next index to append a credential.
- * Keep the account-to-index mapping with the application. */
-FidoStatus device_select(Device *, size_t index);
-size_t device_records_size(const Device *);
-/* Metadata only. The slot count includes empty slots. Do not infer server
- * registration from a local credential. Compare IDs after checking both roles. */
+/* 一个站点、一个账户、一个认证器。只有 Device 和 Account 需要跨进程保存。
+ * 所有持久字段都是字节串，不保存指针、会话密钥或上电时的 ECDH 私钥。 */
+enum { POINT=97, PIN_PAD=64, IV=16, ENC=IV+PIN_PAD, BIO_BYTES=64,
+       MAX_PK=1568, MAX_SK=3168, MAX_CT=1568, BOX_OVERHEAD=24+16,
+       REF_SIZE=MAX_CT+BOX_OVERHEAD+BIO_BYTES };
+typedef struct { byte pk[POINT], encrypted[ENC], tag[32]; } PinRecord;
+/* kem 为模块秩 2/3/4，对应 ML-KEM-512/768/1024。 */
+enum { HMAC512_256=1 };
+typedef struct { byte kem, mac; } Algorithm;
+typedef struct { Algorithm pair[3]; } Offers;
+typedef struct { byte data[6144]; size_t len; } Frame;
 typedef struct {
-    bool registered, dual;
-    uint8_t credential_id[32];
-    uint64_t counter;
-} FidoRecordInfo;
-size_t device_slot_count(const Device *);
-FidoStatus device_record_info(const Device *,size_t index,FidoRecordInfo *);
-FidoStatus server_record_info(const Server *,FidoRecordInfo *);
-/* Local removal only, after application approval and reconciliation. Requires
- * the exact current ID. Other slot numbers are stable. Save the new snapshot. */
-FidoStatus device_clear_record(Device *,size_t index,const uint8_t expected_id[32]);
-
-/* Persist each role separately. Use dedicated per-object storage keys and a
- * trusted generation counter. Restore only into a newly allocated object. */
-size_t device_blob_size(void);
-size_t server_blob_size(void);
-FidoStatus device_save(const Device *,const uint8_t key[32],uint64_t generation,uint8_t *,size_t);
-FidoStatus server_save(const Server *,const uint8_t key[32],uint64_t generation,uint8_t *,size_t);
-FidoStatus device_load(Device *,const uint8_t key[32],uint64_t generation,const uint8_t *,size_t);
-FidoStatus server_load(Server *,const uint8_t key[32],uint64_t generation,const uint8_t *,size_t);
-
-/* For shared sites, persist the site once and each account separately. */
-size_t site_blob_size(void);
-size_t account_blob_size(void);
-FidoStatus site_save(const FidoSite *, const uint8_t key[32],uint64_t generation,uint8_t *,size_t);
-FidoSite *site_restore(const char *rp,bool dual,unsigned threshold,const uint8_t key[32],
-                       uint64_t generation,const uint8_t *,size_t);
-FidoStatus account_save(const Server *,const uint8_t key[32],uint64_t generation,uint8_t *,size_t);
-FidoStatus account_load(Server *,const uint8_t key[32],uint64_t generation,const uint8_t *,size_t);
-
-/* Local examples, tests and benchmarks (manual, Appendix A).
- * These convenience calls share one address space and remain available
- * to existing applications. Separate roles use DeviceCall above. */
+    byte pin_hash[32], rp[32], uid[32], cid[32], count[8], dual;
+    Algorithm alg;
+    byte sk[MAX_SK], mask[BIO_BYTES];
+} Device;
 typedef struct {
-    uint64_t challenge, bind, response, verify, token, server;
-} Timings;
-FidoStatus provision(Device *,const uint8_t trusted_fingerprint[32],const char *client_pin);
+    byte uid[32], cid[32], count[8], dual;
+    Algorithm alg;
+    Offers policy;
+    byte pk[MAX_PK], site_pk[MAX_PK], site_sk[MAX_SK], reference[REF_SIZE];
+} Account;
 
-/* One-call registration or login. A failure after the device replies
- * can still leave a local credential or an incremented counter.
- * Both transact() and client_respond() take
- * 64 feature bytes in dual mode, or NULL and length 0 in single mode. */
-FidoStatus transact(Server *,Device *,const char *rp,const char *pin,
-                    const uint8_t *channel,size_t channel_len,bool enroll,
-                    const uint8_t *feature,size_t feature_len,Timings *);
+/* CTAP，图 17。Setup 用两条消息，后续每次操作重新 Bind。 */
+EVP_PKEY *device_reboot(void);
+bool setup_offer(EVP_PKEY *, byte offer[POINT]);
+bool setup_client(const byte offer[POINT], const char *pin, PinRecord *);
+bool setup_device(Device *, EVP_PKEY *, const PinRecord *);
+bool bind_start(Pending *, const char *pin);
+bool bind_device(const Device *, const Request *, Reply *, byte k[32]);
+void bind_finish(Pending *, const Reply *, byte confirm[32], byte bs[32]);
+bool bind_confirm(byte k[32], const Request *, const Reply *, const byte confirm[32], byte bs[32]);
+void auth(byte bs[32], const Frame *command, byte tag[32]);
+bool validate(byte bs[32], const Frame *command, const byte tag[32], bool (*touch)(void));
 
-/* Progress is reset on every call. Device commit means credential/counter
- * updated in memory. device_state_changed also covers a changed authorization
- * attempt count. Persist the device on this flag even on failure. A missing
- * server result must never trigger automatic deletion. Recompile users of
- * this structure when updating the library. */
+/* 每次操作的新状态。客户端保留 data 和 n，认证器只收到 data 的摘要。 */
 typedef struct {
-    bool device_committed, server_received, server_accepted;
-    bool device_state_changed;
-} FidoProgress;
-FidoStatus transact_ex(Server *,Device *,const char *rp,const char *pin,
-                       const uint8_t *channel,size_t channel_len,bool enroll,
-                       const uint8_t *feature,size_t feature_len,Timings *,FidoProgress *);
+    byte ch[32], tb[32], phi[MAX_CT], key[32], nonce[32], uv;
+    Offers offers;
+} Session;
+typedef struct {
+    byte data[64], uid[32], nonce[32], ot_sk[MAX_SK];
+} Client;
 
-/* Transport callback for provision() and transact(). Return exactly length bytes or fail. */
-typedef enum { CHALLENGE, TEMPO_REQUEST, TEMPO_REPLY, RESPONSE, PIN_OFFER, PIN_KEM,
-               PIN_PROOF, PIN_RECORD, PIN_RECEIPT, MESSAGE_COUNT } MessageKind;
-typedef size_t (*Transport)(void *,MessageKind,const uint8_t *send,uint8_t *receive,size_t length);
-FidoStatus device_transport(Device *,Transport,void *);
+/* WebAuthn，图 31、34、35。register 与 login 共用这五步。 */
+bool server_challenge(Account *, bool reg, bool uv, const byte tb[32], Session *, Frame *);
+bool client_command(Client *, bool reg, bool dual, const byte tb[32], const Frame *, Frame *);
+bool device_reply(Device *, bool reg, const Frame *, bool (*verify_user)(void), Frame *);
+bool client_response(Client *, bool reg, const Frame *, const byte *site_pk,
+                     const byte *feature, Frame *);
+bool server_verify(Account *, bool reg, const Session *, const Frame *, bool *first_ok);
+uint64_t counter(const byte count[8]);

@@ -1,0 +1,6 @@
+dataset,read,eligible,offline,login,mismatch,retry_ok,other,other_pass
+lfw,423,422,413,413,0,9,177662,0
+cfp,500,500,480,480,0,20,249500,0
+cmupie,62,62,60,60,0,2,3782,0
+colorferetfafb,129,129,129,129,0,0,16512,0
+facescrub,529,529,478,478,0,51,279312,1

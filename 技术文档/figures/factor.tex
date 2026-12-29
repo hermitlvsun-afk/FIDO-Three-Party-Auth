@@ -1,0 +1,38 @@
+\begin{tikzpicture}[callflow]
+\seqroles{187}
+\seqpart{14}{注册与登录时传递盲化因子}
+\node[fill=white,inner xsep=4pt,anchor=east,text=manualink,font=\sizefig{8.6}{10}] at (161.5,14){\src{src/webauthn.c}};
+\seqfn{138}{25}{server_challenge}{challengeapi}{每轮生成挑战 $ch$。\\
+  登录时另生成随机数 $n\rand\{0,1\}^{256}$。}
+\seqarrow{138}{82}{35}{挑战消息，登录时附加 $n$}
+\seqfn{82}{45.5}{client_command}{challengeapi}{每轮生成新的一次性密钥对。\\
+  $(pk_o,sk_o)\gets\fn{otKEM.KeyGen}()$}
+\seqarrow{82}{26}{56}{$M=M_x\parallel pk_o$ 与标签 $t$}
+\seqfn{26}{69.8}{device_reply}{authapi}{注册时生成 $s\rand\{0,1\}^{512}$。\\
+  登录时使用原盲化因子 $s$。\\
+  $(\varphi_o,K_o)\gets\fn{otKEM.Encaps}(pk_o)$\\
+  $b=s\oplus\fn{PRG}(K_o)$}
+\seqarrow{26}{82}{83}{$R_x\parallel D$，$D=\varphi_o\parallel b$}
+\seqfn{82}{95.5}{client_response}{verifyapi}{$K_o\gets\fn{otKEM.Decaps}(sk_o,\varphi_o)$\\
+  $s=b\oplus\fn{PRG}(K_o)$\\
+  $A=H(site)\parallel uid\parallel cid$}
+
+\seqpart{110}{注册时提交参考特征}
+\node[fill=white,inner ysep=2pt] at (82,118){盲化参考特征，$\widetilde w=w\oplus s$。\\$E_0\gets\fn{PKE.Enc}(pk_S,\widetilde w;A)$};
+\seqarrow{82}{138}{126}{$data\parallel R_r\parallel E_0$}
+\seqfn{138}{134}{server_verify}{verifyapi}{保存 $E_0$，供后续登录时比对。}
+
+\seqpart{144.5}{登录时提交本次特征}
+\node[fill=white,inner ysep=2pt] at (82,153){用同一盲化因子处理本次特征，$\widetilde w'=w'\oplus s$。\\$E_1\gets\fn{PKE.Enc}(pk_S,n\parallel\widetilde w';A)$};
+\seqarrow{82}{138}{162}{$data\parallel R_a\parallel E_1$}
+\seqfn{138}{175.4}{server_verify}{verifyapi}{解密 $E_1$，核对 $n$，再解密 $E_0$。\\
+  要求汉明距离 $d_H(\widetilde w,\widetilde w')\le 150$。\\
+  两项验证均通过后接受登录。}
+\draw[protocolframe] (-7.5,-3.2)rectangle(171.5,190);
+\callkey{194}{
+$M_x,\,R_x,\,D$ & $M_x,R_x$ 为\flowref{credential} 中的凭据命令和响应，注册取 $x=r$，登录取 $x=a$。标签 $t$ 覆盖含 $pk_o$ 的完整命令 $M$（\flowref{ctap}）。$data=ch\parallel tb$。$D$ 只传给客户端。\\
+$A,\,uid,\,cid$ & 注册时，客户端从挑战消息中取 $uid$，从 $R_r$ 取 $cid$。登录时两者均取自 $R_a$。客户端和服务器各自构造关联数据 $A$。\\
+$\fn{otKEM},\,\fn{PRG}$ & 一次性密钥对使用 ML-KEM-1024。以 $K_o$ 为种子，\src{randombytes_buf_deterministic} 用 ChaCha20 生成与 $s$ 等长的伪随机串。\\
+$\fn{PKE.Enc}$ & 用站点公钥 $pk_S$ 执行 ML-KEM-1024 封装，得到 $(\varphi_S,k)$。以 $A$ 为关联数据，用密钥 $k$ 和随机生成的 $IV$ 执行 XChaCha20-Poly1305 加密。输出为 $\varphi_S\parallel IV\parallel C_e\parallel tag$，其中 $C_e$ 是密文，$tag$ 为认证标签。\\
+}{$\rand$ 表示随机选取，$\oplus$ 表示逐位异或。$w,w'$ 均为客户端输入的 512 位特征。服务器在注册时生成站点密钥对，客户端从 \src{site.pub} 读取公钥 $pk_S$。}
+\end{tikzpicture}

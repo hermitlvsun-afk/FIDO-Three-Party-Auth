@@ -1,0 +1,5 @@
+step,pin,exit,touch,accepted,device,server
+register,ok,0,1,1,0,0
+login,ok,0,1,1,1,1
+login,wrong,1,0,,,
+login,ok,0,1,1,2,2

@@ -8,7 +8,21 @@ __pycache__/
 源码/data/*_features.txt.gz
 源码/data/expect_all_CASIA.txt
 
-源码/data/*_features.txt.gz
-源码/data/expect_all_CASIA.txt
-__pycache__/
+# 技术文档第 9 章的本机演示账户
+/源码/demo-data/
+/源码/demo-data-dual/
+/源码/demo-pin/
+/源码/demo-feature/
+/源码/demo-single/
+/源码/demo-dual/
+
+# 本机账户、构建产物和文档编译缓存
+credentials/
+.roles-register/
+/build-cmake/
+/性能评估/build/
 *.pyc
+*.toc
+*.xdv
+*.fdb_latexmk
+*.fls

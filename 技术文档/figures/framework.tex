@@ -1,0 +1,20 @@
+% 顶层协议按功能展开，分支表示依赖关系，不表示消息的先后。
+\begin{tikzpicture}[flow,x=1mm,y=-1mm,
+  branch/.style={itemframe,minimum width=77mm,minimum height=20mm}]
+\node[rolebox,minimum width=93mm,minimum height=11mm] (goal) at (82,5.5)
+  {\withFeature{FIDO 双因子三方认证}{FIDO 三方认证}\qquad $\F{FIDO}$};
+\node[branch] (ct) at (39,30)
+  {\textbf{CTAP\quad 命令授权}\qquad $\F{CTAP}$\\[3pt]
+  客户端为命令计算认证标签\\[2pt]认证器核验标签并确认用户在场};
+\node[branch] (web) at (125,30)
+  {\textbf{WebAuthn\enspace 凭据注册与认证}\quad $\F{WebAuthn}$\\[3pt]
+  注册时服务器登记凭据公钥\\[2pt]登录时服务器\withFeature{核验凭据并比对特征}{核验本轮挑战的响应}};
+\draw[connector](goal.south)--(82,15.5);
+\foreach \key in {ct,web}\draw[direction](82,15.5)-|(\key.north);
+\node[itemframe,minimum width=77mm,minimum height=15mm] (pake) at (39,52.5)
+  {\textbf{口令认证密钥交换（PAKE）}\qquad $\F{PAKE}$\\[2pt]客户端与认证器用口令协商密钥};
+\node[itemframe,minimum width=77mm,minimum height=15mm] (proof) at (125,52.5)
+  {\textbf{密钥封装与消息认证}\\[2pt]认证器生成登录验证符，服务器核验};
+\draw[direction](ct.south)--(pake.north);
+\draw[direction](web.south)--(proof.north);
+\end{tikzpicture}

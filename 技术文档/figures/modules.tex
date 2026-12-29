@@ -1,0 +1,42 @@
+% 箭头指向主要依赖。CTAP 的两个源文件共用一个协议框。
+\begin{tikzpicture}[flow,x=1mm,y=-1mm,
+  wing/.style={itemframe,minimum width=49mm,minimum height=17mm},
+  layer/.style={itemframe,minimum height=25mm},
+  dep/.style={itemframe,minimum width=52mm,minimum height=37mm,inner xsep=2pt},
+  sep/.style={draw=manualink!40,line width=.4pt}]
+\node[rolebox,minimum width=51mm,minimum height=17mm] (main) at (82,8.5)
+  {程序入口与三方调度\\[3pt]\code{app/main.c}};
+\node[wing] (api) at (24.5,8.5)
+  {\textbf{协议接口与数据类型}\\[3pt]\code{include/fido.h}};
+\node[wing] (io) at (139.5,8.5)
+  {\textbf{消息收发与记录读写}\\[3pt]\code{app/roles_io.h}};
+\draw[direction](main.west)--(api.east);
+\draw[direction](main.east)--(io.west);
+
+\node[layer,minimum width=108mm] (ct) at (54,41.5) {};
+\node[layer,minimum width=52mm] (web) at (138,41.5) {};
+\node[framehead] at (54,34.2) {CTAP};
+\node[framehead] at (138,34.2) {WebAuthn};
+\draw[sep](3,39)--(105,39) (54,39)--(54,51.5) (115,39)--(161,39);
+\node at (26,46.2) {初始化与 PIN 设置\\[2pt]\code{src/provision.c}};
+\node at (82,46.2) {绑定与命令授权\\[2pt]\code{src/ctap.c}};
+\node at (138,46.2) {\withFeature{注册、认证与特征比对}{凭据注册与认证}\\[2pt]\code{src/webauthn.c}};
+\draw[connector](main.south)--(82,23);
+\foreach \target in {ct,web}\draw[direction](82,23)-|(\target.north);
+
+\node[dep] (pin) at (26,81)
+  {\textbf{设置 PIN}\\[4pt]
+    OpenSSL 3\\[1pt]ECDH（P-384）与 AES\\[4pt]
+    libsodium\\[1pt]密钥派生与消息认证};
+\node[dep] (tempo) at (82,81)
+  {\textbf{口令认证密钥交换}\\[4pt]
+    TEMPO 适配层\\[1pt]\code{src/pake/tempo.c}\\[4pt]
+    ProjectTempo 实现\\[1pt]\code{src/vendor/tempo/pake.c}};
+\node[dep] (kem) at (138,81)
+  {\textbf{凭据密钥封装}\\[4pt]
+    ML-KEM 接口声明\\[1pt]\code{src/internal/kem.h}\\[4pt]
+    ML-KEM 静态库\\[1pt]\code{build/vendor/libmlkem.a}};
+\draw[direction](26,54)--(pin.north);
+\draw[direction](82,54)--(tempo.north);
+\draw[direction](web.south)--(kem.north);
+\end{tikzpicture}

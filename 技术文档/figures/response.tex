@@ -1,0 +1,29 @@
+% 登录时，左侧取自 Client，右侧取自 answer。下方为各字段在 response 中的位置。
+\begin{tikzpicture}[callflow,
+  heading/.style={font=\sizefig{10.1}{12.5}\bfseries,text=manualink},
+  guide/.style={midway,right,inner sep=2pt,align=left,font=\sizefig{9.1}{11}}]
+\withFeature{\def\sepX{61}\def\endR{109}}{\def\sepX{88}\def\endR{163}}
+\node[heading] at ({\sepX/2-2},2.5){客户端本地保留};
+\node[heading] at ({(\sepX+163)/2},2.5){认证器返回的设备响应 \src{answer}};
+\draw[manualink!73,dashed,rounded corners=1.3pt](1,6.6)rectangle({\sepX-5},15);
+\node at ({\sepX/2-2},10.8){\src{Client} 中的 $\mathit{data}=ch\parallel tb$};
+\draw[connector](\sepX,6.6)rectangle(163,15);
+\node at ({(\sepX+\endR)/2},10.8){凭据响应 $R_a$};
+\withFeature{%
+  \draw[connector](\endR,6.6)--(\endR,15);
+  \node at (136,10.8){盲化因子传递字段 $D$};
+  \draw[callwire] (114,15)--node[guide]{用盲化因子处理特征，\\与 $n$ 一同加密}(114,28.5);
+  \node at (136,32.7){本次特征密文 $E_1$};
+  \draw[connector](\endR,28.5)--(\endR,36.9);
+}{}
+\foreach \xx in {.195,.695}{
+  \draw[callwire] ({\xx*\sepX},15)--({\xx*\sepX},28.5);}
+\node[font=\sizefig{9.1}{11}] at ({.445*\sepX},21.75){依次写入};
+\draw[callwire] ({\sepX+(\endR-\sepX)*.25},15)--node[guide]{原样保留}({\sepX+(\endR-\sepX)*.25},28.5);
+\draw[connector] (1,28.5)rectangle(163,36.9);
+\foreach \x in {.39*\sepX,\sepX}{\draw[connector] ({\x},28.5)--({\x},36.9);}
+\node at ({.195*\sepX+.5},32.7){挑战 $ch$};
+\node at ({.695*\sepX},32.7){令牌绑定状态 $tb$};
+\node at ({(\sepX+\endR)/2},32.7){凭据响应 $R_a$};
+\node[heading] at (82,41.6){客户端提交给服务器的完整响应 \src{response}};
+\end{tikzpicture}

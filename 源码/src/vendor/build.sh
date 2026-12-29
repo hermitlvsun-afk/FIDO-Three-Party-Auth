@@ -8,6 +8,9 @@ if [ "$(uname -s)" = Darwin ] && [ -z "${SDKROOT:-}" ]; then
 fi
 cd "$(dirname "$0")"
 out="$(cd ../.. && pwd)/build/vendor"
+case "$out" in
+  *' '*) echo "libsodium: 请将源码移至绝对路径不含空格的目录后重新构建。" >&2; exit 1 ;;
+esac
 jobs=${JOBS:-4}
 mkdir -p "$out"
 rm -f "$out/.ready"
@@ -18,13 +21,11 @@ for archive in *.tar.gz; do tar xzf "$archive" -C "$out"; done
  sh configure --disable-shared --enable-static
  make -j"$jobs" -C src/libsodium
 )
-# Signature families are used only for the independent authentication baseline.
-algs='KEM_kyber_768;SIG_dilithium_2;SIG_dilithium_3;SIG_dilithium_5'
-algs="$algs;SIG_falcon_512;SIG_falcon_1024"
-algs="$algs;SIG_sphincs_shake_128f_simple;SIG_sphincs_shake_192f_simple;SIG_sphincs_shake_256f_simple"
+# 此版本的 filter_algs 只保留匹配项。只用公共的 SHAKE 和随机数接口，
+# 三档 ML-KEM 在下方单独编译，无需再链接一套 Kyber。
 cmake -S "$out/liboqs" -B "$out/oqs" -DCMAKE_BUILD_TYPE=Release \
  -DOQS_BUILD_ONLY_LIB=ON -DBUILD_SHARED_LIBS=OFF -DOQS_USE_OPENSSL=OFF \
- -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "-DOQS_MINIMAL_BUILD=$algs"
+ -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOQS_MINIMAL_BUILD=COMMON
 cmake --build "$out/oqs" --parallel "$jobs"
 # Isolate the portable reference implementation. Apply FIPS 203 algorithm 13, line 1.
 cd "$out"

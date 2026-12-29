@@ -1,0 +1,69 @@
+\begin{tikzpicture}[callflow]
+\draw[protocolframe](0,0)rectangle(164,176);
+\node[font=\sizefig{10.5}{13}\bfseries] at (31,5.3){认证器 $T$};
+\node[font=\sizefig{10.5}{13}\bfseries] at (133,5.3){客户端 $C$};
+\callstage{11}{Reboot（认证器初始化）}{src/provision.c}
+\callop{31}{17.4}{device_reboot}{setupapi}{%
+  $(Q_T,x_T)\gets\fn{ECDH.KeyGen}(\text{P-384})$}
+\node at (109,20){认证器进程启动时生成临时密钥对。\\已有凭据时，恢复设备记录后进入 Bind。};
+
+\callstage{29}{Setup（仅首次设置 PIN）}{src/provision.c}
+\callop{31}{36}{setup_offer}{setupapi}{%
+  导出临时公钥 $Q_T=x_TG$。\\
+  编码为 $\mathtt{0x04}\parallel x(Q_T)\parallel y(Q_T)$。}
+\callmsg{62}{102}{40}{$Q_T$}
+\callop{133}{38}{setup_client}{setupapi}{%
+  检查 PIN，生成 $(Q_C,x_C)$。\\
+  验证 $Q_T$，取 $Z_C=x(x_CQ_T)$。\\
+  派生 $K_{1,C},K_{2,C}$，随机生成 $IV$。\\
+  $c_p=IV\parallel\fn{CBC}_{K_{2,C}}(IV,P_{\rm PIN})$\\
+  计算认证标签 $t_p=H_2(K_{1,C},c_p)$。}
+\callmsg{102}{62}{56}{$Q_C\parallel c_p\parallel t_p$}
+\callop{31}{52.5}{setup_device}{setupapi}{%
+  验证 $Q_C$，取 $Z_T=x(x_TQ_C)$。\\
+  由 $Z_T$ 派生 $K_{1,T},K_{2,T}$。\\
+  仅当 $H_2(K_{1,T},c_p)=t_p$ 时解密。\\
+  检查填充和 PIN，存入 $pw_T=H_3(pin)$。}
+
+\callstage{76}{Bind（注册和每次登录）}{src/ctap.c}
+\callop{133}{83}{bind_start}{bindapi}{%
+  计算 PIN 哈希值 $pw_C=H_3(pin')$。\\
+  随机生成会话标识符 $sid$。\\
+  调用 TEMPO 得到 $(u,\bar v,\rho)$。}
+\callmsg{102}{62}{93}{$m_1=sid\parallel u\parallel\bar v\parallel\rho$}
+\callop{31}{91}{bind_device}{bindapi}{%
+  用已存的 $pw_T$ 和 $m_1$ 调用 TEMPO，\\
+  得到应答 $(\tau,ct)$ 和候选密钥 $k_T$。\\
+  发送 $m_2$，暂存 $k_T,m_1,m_2$。}
+\callmsg{62}{102}{106.5}{$m_2=\tau\parallel ct$}
+\callop{133}{105}{bind_finish}{bindapi}{%
+  TEMPO 处理 $m_2$，给出候选密钥 $k_C$。\\
+  计算密钥确认符 $a=H_{\rm B}(\mathtt{auth},k_C,tr)$。\\
+  导出绑定密钥 $bs_C=H_{\rm B}(\mathtt{key},k_C)$。}
+\callmsg{102}{62}{121}{$m_3=a$}
+\callop{31}{119}{bind_confirm}{bindapi}{%
+  计算 $a'=H_{\rm B}(\mathtt{auth},k_T,tr)$。\\
+  若 $a'\ne a$，终止绑定。\\
+  若 $a'=a$，导出 $bs_T=H_{\rm B}(\mathtt{key},k_T)$。}
+\node at (133,130){客户端发送 $a$ 后保留 $bs_C$。\\认证器不另发确认回执。};
+
+\callstage{140}{Auth 与 Validate（每轮一条命令）}{src/ctap.c}
+\callop{133}{147}{auth}{authapi}{%
+  输入绑定密钥 $bs_C$ 和命令 $M$。\\
+  计算认证标签 $t=H_4(bs_C,M)$。\\
+  清除 $bs_C$，输出 $t$。}
+\callmsg{102}{62}{158}{命令 $M$ 与认证标签 $t$}
+\callop{31}{152}{validate}{authapi}{%
+  计算本地标签 $t'=H_4(bs_T,M)$。\\
+  清除 $bs_T$。若 $t'\ne t$，返回 \src{false}。\\
+  若 $t'=t$，调用 \src{touch()}。\\
+  仅在用户确认在场时返回 \src{true}。}
+
+\callkey{180}{
+$\fn{ECDH},\,H_1$ & $G$ 是 P-384 的基点，$Z$ 为共享点的横坐标。$K_i=H_1(Z,L_i)$ 由 HKDF-SHA-256 派生，盐值全为零。$L_1$ 为 \src{CTAP2 HMAC key}，$L_2$ 为 \src{CTAP2 AES key}。\\
+$P_{\rm PIN},\,\fn{CBC}$ & $P_{\rm PIN}$ 表示末尾补零的 PIN。本例的 AES-256-CBC 使用随机初始化向量 $IV$。\\
+$H_2,\,H_3,\,H_4$ & $H_2$ 与 $H_4$ 均为 HMAC-SHA-256，分别认证 $c_p$ 与完整命令 $M$。$H_3$ 为 SHA-256。\\
+$\fn{TEMPO}$ & \src{pake_start()} 用 $pw_C$ 和 $sid$ 生成 $u,\bar v,\rho$。\src{pake_reply()} 生成应答标签 $\tau$、密文 $ct$ 和 $k_T$。\src{pake_finish()} 核验 $\tau$ 并给出 $k_C$。\\
+$H_{\rm B},\,tr$ & $tr=\mathtt{CT}\parallel m_1\parallel m_2$，$\parallel$ 表示拼接。$H_{\rm B}$ 按顺序拼接各项输入后调用 SHAKE256。字符串采用 ASCII 编码，不含末尾的空字符。\\
+}{\src{src/pake/tempo.c} 调用 TEMPO A1-768。若 $\tau$ 不匹配，客户端用随机候选密钥计算确认符 $a$。}
+\end{tikzpicture}

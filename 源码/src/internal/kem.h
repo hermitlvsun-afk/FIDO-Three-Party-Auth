@@ -5,7 +5,6 @@
 typedef uint8_t byte;
 #define DECLARE_KEM(N) \
 int project_mlkem_##N##_keypair(byte *,byte *); \
-int project_mlkem_##N##_keypair_derand(byte *,byte *,const byte *); \
 int project_mlkem_##N##_enc(byte *,byte *,const byte *); \
 int project_mlkem_##N##_dec(byte *,const byte *,const byte *)
 DECLARE_KEM(512);

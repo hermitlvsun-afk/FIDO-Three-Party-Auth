@@ -1,0 +1,48 @@
+% 每行按序列化顺序排列字段。横坐标只控制排版，不表示字段长度。
+\begin{tikzpicture}[x=1mm,y=-1mm,inner sep=0pt,outer sep=0pt,
+  font=\sizefig{9.6}{11.5},text=manualink,align=center]
+\newcommand{\frameheading}[5]{%
+  \node[anchor=west,font=\bfseries\sizefig{10.5}{12.2}] at (0,#1){#2\enspace\src{#3}};
+  \node at (85,#1){#5};
+  \node[anchor=east] at (164,#1){#4};}
+% 每项给出字段右边界和名称。
+\newcommand{\framerow}[3]{%
+  \node[anchor=west] at (0,#1){#2};
+  \draw[draw=manualink!78,line width=.5pt] (13,{#1-3.6}) rectangle (164,{#1+3.6});
+  \foreach \edge/\field [remember=\edge as \prev (initially 13)] in {#3}{
+    \ifnum\edge<164
+      \draw[draw=manualink!60,line width=.41pt] (\edge,{#1-3.6})--++(0,7.2);
+    \fi
+    \node at ({(\prev+\edge)/2},#1){\field};}}
+\frameheading{2}{挑战}{challenge}{服务器 S $\to$ 客户端 C}{发送挑战和验证要求}
+\framerow{9}{注册}{41/站点 $site$,69/挑战 $ch$,100/用户标识符 $uid$,131/算法列表 $L$,164/验证要求 UV}
+\withFeature{%
+  \framerow{16.2}{登录}{41/站点 $site$,69/挑战 $ch$,100/封装密文 $\varphi$,131/标志 $f$,164/随机数 $n$}
+}{%
+  \framerow{16.2}{登录}{41/站点 $site$,69/挑战 $ch$,131/封装密文 $\varphi$,164/标志 $f$}
+}
+\frameheading{25}{命令}{cmd}{客户端 C $\to$ 认证器 T}{请求创建或使用凭据}
+\withFeature{%
+  \framerow{32}{注册}{32/站点 $site$,53/用户名 $id_U$,80/用户标识符 $uid$,98/哈希值 $h$,119/算法列表 $L$,133/标志 $f$,164/一次性公钥 $pk_o$}
+  \framerow{39.2}{登录}{32/站点 $site$,65/哈希值 $h$,92/标志 $f$,132/封装密文 $\varphi$,164/一次性公钥 $pk_o$}
+}{%
+  \framerow{32}{注册}{38/站点 $site$,63/用户名 $id_U$,92/用户标识符 $uid$,114/哈希值 $h$,141/算法列表 $L$,164/标志 $f$}
+  \framerow{39.2}{登录}{38/站点 $site$,77/哈希值 $h$,113/标志 $f$,164/封装密文 $\varphi$}
+}
+\frameheading{48}{设备响应}{answer}{认证器 T $\to$ 客户端 C}{返回凭据公钥或登录验证符}
+\withFeature{%
+  \framerow{55}{注册}{33/站点哈希值,54/用户名 $id_U$,67/$ctr{=}0$,92/凭据标识符 $cid$,107/公钥 $pk$,125/算法 $alg$,138/标志 $f$,164/盲化字段 $D$}
+  \framerow{62.2}{登录}{40/凭据标识符 $cid$,61/站点哈希值,80/计数值 $ctr$,95/标志 $f$,114/验证符 $\sigma$,140/用户标识符 $uid$,164/盲化字段 $D$}
+}{%
+  \framerow{55}{注册}{35/站点哈希值,58/用户名 $id_U$,74/$ctr{=}0$,101/凭据标识符 $cid$,121/公钥 $pk$,144/算法 $alg$,164/标志 $f$}
+  \framerow{62.2}{登录}{40/凭据标识符 $cid$,62/站点哈希值,84/计数值 $ctr$,105/标志 $f$,133/验证符 $\sigma$,164/用户标识符 $uid$}
+}
+\frameheading{71}{完整响应}{response}{客户端 C $\to$ 服务器 S}{提交本轮挑战的响应}
+\withFeature{%
+  \framerow{78}{注册}{41/挑战 $ch$,83/令牌绑定状态 $tb$,122/凭据响应 $R_r$,164/参考特征密文 $E_0$}
+  \framerow{85.2}{登录}{41/挑战 $ch$,83/令牌绑定状态 $tb$,122/凭据响应 $R_a$,164/本次特征密文 $E_1$}
+}{%
+  \framerow{78}{注册}{48/挑战 $ch$,103/令牌绑定状态 $tb$,164/凭据响应 $R_r$}
+  \framerow{85.2}{登录}{48/挑战 $ch$,103/令牌绑定状态 $tb$,164/凭据响应 $R_a$}
+}
+\end{tikzpicture}

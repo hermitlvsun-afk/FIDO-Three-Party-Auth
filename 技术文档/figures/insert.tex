@@ -1,0 +1,20 @@
+% 从 figures 目录载入 TikZ 图，使用手册的图号和图题。
+\usetikzlibrary{calc}
+\input{figures/style}
+\newsavebox{\platebox}
+\newcommand{\manualplate}[3][]{%
+  \clearpage\phantomsection\label{view:#2}#1
+  \begingroup
+    \setlength{\parskip}{0pt}\linespread{1}\selectfont
+    \renewcommand{\arraystretch}{1}%
+    \renewcommand{\headfig}[2]{}%
+    \sbox{\platebox}{\ignorespaces\input{figures/#2.tex}\unskip}%
+    \centering
+    \ifdim\dimexpr\ht\platebox+\dp\platebox\relax>1.4\wd\platebox
+      \resizebox*{!}{230mm}{\usebox{\platebox}}%
+    \else
+      \resizebox{.99\linewidth}{!}{\usebox{\platebox}}%
+    \fi\par
+  \endgroup
+  \par\begingroup\centering\figtitle{detail-#2}{#3}\par\endgroup
+}

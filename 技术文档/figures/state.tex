@@ -1,0 +1,41 @@
+% 每行配对两个接口。实线表示同一端传递的状态，虚线表示经由另一端的消息。
+\begin{tikzpicture}[callflow,
+  local/.style={draw=manualink,line width=.57pt,-{Stealth[length=1.9mm,width=1.55mm]}},
+  message/.style={draw=manualink!82,dash pattern=on 2.5pt off 1.55pt,line width=.55pt,
+     -{Stealth[length=1.85mm,width=1.5mm]}},
+  retained/.style={draw=manualink!88,line width=.62pt,rounded corners=1.5pt,
+    font=\sizefig{10.4}{12}\bfseries,minimum width=38mm,minimum height=10.1mm},
+  other/.style={draw=manualink!58,rounded corners=1.3pt,minimum width=19mm,minimum height=5.7mm},
+  note/.style={midway,above,inner sep=1.4pt,font=\sizefig{9}{11}}]
+\draw[protocolframe](0,0) rectangle(164,114.5);
+\foreach \x/\head in {10/执行方,44/发送前调用,92/本地保留,140/收到消息后调用}{
+  \node[font=\sizefig{9.8}{12}\bfseries,text=manualink] at (\x,4.3){\head};}
+\draw[connector] (0,8.4)--(164,8.4);
+\foreach \y in {35,61.5,88}{\draw[manualink!50,line width=.45pt] (0,\y)--(164,\y);}
+\draw[manualink!55,line width=.45pt] (20,0)--(20,114.5);
+% 基准纵坐标、本地角色、写入调用、暂存数据、读取调用、对端、发送内容、接收内容、类型或变量所在文件。
+\newcommand{\statepair}[9]{%
+  \begin{scope}[shift={(0,#1)}]
+    \node[font=\sizefig{9.8}{12}\bfseries,text=manualink] at (10,5.6){#2};
+    \node[minimum height=5mm] (write) at (44,0){#3};
+    \node[retained] (state) at (92,0){\src{#4}\\[.6pt]{\normalfont\sizefig{8.5}{10}\src{#9}}};
+    \node[minimum height=5mm] (read) at (140,0){#5};
+    \draw[local] ([xshift=1.6mm]write.east)--(state.west);
+    \draw[local] (state.east)--([xshift=-1.6mm]read.west);
+    \node[other] (peer) at (92,13){#6};
+    \draw[message] (write.south)--(44,13)--node[note]{#7}(peer.west);
+    \draw[message] (peer.east)--node[note]{#8}(140,13)--(read.south);
+  \end{scope}}
+\statepair{15}{客户端}{\callname{bind_start}{bindapi}}{Pending}
+  {\callname{bind_finish}{bindapi}}{认证器}{请求 \src{request}}{应答 \src{reply}}{src/internal/pake.h}
+\statepair{41.5}{认证器}{\callname{bind_device}{bindapi}}{request, reply, k}
+  {\callname{bind_confirm}{bindapi}}{客户端}{应答 \src{reply}}{确认符 \src{confirm}}{app/main.c}
+\statepair{68}{服务器}{\callname{server_challenge}{challengeapi}}{Session}
+  {\callname{server_verify}{verifyapi}}{客户端}{挑战 \src{challenge}}{完整响应 \src{response}}{include/fido.h}
+\statepair{94.5}{客户端}{\callname{client_command}{challengeapi}}{Client}
+  {\callname{client_response}{verifyapi}}{认证器}{命令 \src{cmd} 和标签 $t$}{设备响应 \src{answer}}{include/fido.h}
+\draw[local] (30,119.5)--(41,119.5);
+\node[anchor=west] at (43,119.5){本地保留的状态};
+\draw[message] (91,119.5)--(102,119.5);
+\node[anchor=west] at (104,119.5){双方收发的消息};
+\end{tikzpicture}

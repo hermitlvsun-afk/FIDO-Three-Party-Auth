@@ -1,0 +1,46 @@
+% 三方组合登录。每列顶部是 app/main.c 中负责本轮交互的函数。
+% 标出发给认证器和服务器的两个 LOGIN，帧长与编码见第七章。
+\begin{tikzpicture}[callflow,y=-1.18mm]
+\draw[protocolframe] (0,0)rectangle(164,156);
+\foreach \x/\role/\main in {26/认证器 T/{\src{device()}},82/客户端 C/{\src{client_round()}},138/服务器 S/{\src{server()}}}{
+  \draw[wirepath] (\x,13)--(\x,153);
+  \node[rolebox,minimum width=43mm,minimum height=11mm,font=\sizefig{10.4}{12.7}\bfseries] at (\x,7.5)
+     {\role\\[1pt]{\normalfont\sizefig{9.6}{11}\main}};}
+\newcommand{\phase}[2]{%
+  \draw[callrule] (0,#1)--(164,#1);
+  \node[fill=white,inner xsep=7pt,inner ysep=1.2pt,font=\sizefig{10}{12}\bfseries] at (82,#1){#2};}
+\newcommand{\op}[5]{%
+  \node[fill=white,inner xsep=2pt,inner ysep=1.4pt] at (#1,#2)
+    {\callname{#3}{#4}\enspace #5};}
+\newcommand{\act}[3]{%
+  \node[fill=white,inner xsep=2pt,inner ysep=1.3pt] at (#1,#2){#3};}
+\phase{18}{建立绑定（CTAP）并申请登录挑战}
+\seqarrow{82}{26}{23}{登录操作码 \src{LOGIN}}
+\act{26}{28}{恢复设备记录}
+\op{82}{28}{bind_start}{bindapi}{生成请求}
+\seqarrow{82}{26}{33}{绑定请求 $m_1$}
+\op{26}{38}{bind_device}{bindapi}{生成应答}
+\seqarrow{26}{82}{43}{绑定应答 $m_2$}
+\op{82}{48}{bind_finish}{bindapi}{生成确认符}
+\seqarrow{82}{26}{53}{密钥确认符 $m_3$}
+\op{26}{57.6}{bind_confirm}{bindapi}{核验确认符}
+\seqarrow{82}{138}{57.6}{申请挑战（\src{LOGIN} 与 $tb$）}
+\act{138}{62.25}{读取账户记录}
+\phase{66.9}{根据挑战构造命令（WebAuthn）}
+\op{138}{71.3}{server_challenge}{challengeapi}{生成挑战}
+\seqarrow{138}{82}{76.3}{\src{challenge}\enspace \withFeature{含随机数 $n$}{含封装密文}}
+\op{82}{81.5}{client_command}{challengeapi}{\withFeature{加入一次性公钥}{构造登录命令}}
+\phase{86.8}{授权本轮命令（CTAP）}
+\op{82}{92.8}{auth}{authapi}{为完整命令计算认证标签 $t$}
+\seqarrow{82}{26}{98.4}{命令 \src{cmd} 与标签 $t$}
+\op{26}{104}{validate}{authapi}{核验认证标签}
+\act{26}{108.6}{标签匹配后调用 \src{touch()}}
+\phase{114.6}{使用凭据并核验响应（WebAuthn）}
+\op{26}{120.6}{device_reply}{authapi}{生成响应}
+\act{26}{125.2}{保存新的计数值}
+\seqarrow{26}{82}{130.8}{\src{answer}\enspace\withFeature{含字段 $D$}{凭据响应}}
+\op{82}{136.4}{client_response}{verifyapi}{\withFeature{恢复盲化因子并加密特征}{补入挑战和 $tb$}}
+\seqarrow{82}{138}{142}{\src{response}\enspace\withFeature{含特征密文}{完整响应}}
+\op{136.8}{147.6}{server_verify}{verifyapi}{\withFeature{核验凭据与特征}{核验凭据}}
+\seqarrow{138}{82}{152.6}{接受或拒绝}
+\end{tikzpicture}
