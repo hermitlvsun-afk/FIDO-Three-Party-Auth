@@ -127,25 +127,25 @@ static void device(Peer fd, bool dual) {
         read_all(fd.in,confirm,sizeof confirm);
         check(bind_confirm(k,&request,&reply,confirm,bs),"Bind confirmation failed (check PIN)");
 
-        Frame cmd, response;
+        Frame cmd, answer;
         read_frame(fd.in,&cmd);
         read_all(fd.in,tag,32);
         check(validate(bs,&cmd,tag,touch),"Validate");
-        check(device_reply(&d,reg,&cmd,verify_user,&response),"credential response");
+        check(device_reply(&d,reg,&cmd,verify_user,&answer),"credential response");
         snapshot("device",&d,sizeof d,reg?CREATE:UPDATE);
         printf("device counter=%" PRIu64 "\n",counter(d.count));
-        send_frame(fd.out,&response);
+        send_frame(fd.out,&answer);
     }
     EVP_PKEY_free(boot);
     sodium_memzero(&d,sizeof d);
 }
 
 /* 注册时按 ML-KEM-1024、768、512 的顺序提供算法对，登录沿用已登记的算法。 */
-static void server(Peer fd, bool dual) {
+static void server(Peer fd, bool dual, const byte tb[32]) {
     Account s={.dual=dual};
     bool uv=getenv("FIDO_UV") && !strcmp(getenv("FIDO_UV"),"1");
     for (;;) {
-        byte action, tb[32];
+        byte action;
         read_all(fd.in,&action,1);
         if (action==DONE) break;
         check(action==REGISTER || action==LOGIN,"unknown operation");
@@ -161,7 +161,6 @@ static void server(Peer fd, bool dual) {
             snapshot("account",&s,sizeof s,LOAD);
             check(s.dual==dual,"account mode");
         }
-        read_all(fd.in,tb,32);
         Session session;
         Frame challenge,response;
         check(server_challenge(&s,reg,uv,tb,&session,&challenge),"challenge");
@@ -178,10 +177,10 @@ static void server(Peer fd, bool dual) {
     sodium_memzero(&s,sizeof s);
 }
 
-/* 客户端发出密钥确认符后向服务器申请挑战，再构造命令并计算认证标签。 */
-static bool client_round(Peer token, Peer service, bool dual, byte action) {
+/* 发出绑定确认符后，客户端请求注册参数或登录挑战，再为命令计算认证标签。 */
+static bool client_round(Peer token, Peer service, bool dual, byte action, const byte tb[32]) {
     bool reg=action==REGISTER;
-    byte bs[32], tb[32], tag[32], feature[BIO_BYTES];
+    byte bs[32], tag[32], feature[BIO_BYTES];
     char pin[PIN_PAD+1]={0};
     if (dual) input_feature(feature,reg);
     if (!input_pin(pin,reg)) {
@@ -209,9 +208,7 @@ static bool client_round(Peer token, Peer service, bool dual, byte action) {
 
     Client c={0};
     Frame challenge,cmd,answer,response;
-    randombytes_buf(tb,sizeof tb);  /* 模拟客户端与服务器共享的令牌绑定状态。 */
     send_all(service.out,&action,1);
-    send_all(service.out,tb,32);
     read_frame(service.in,&challenge);
     check(client_command(&c,reg,dual,tb,&challenge,&cmd),"client command");
     auth(bs,&cmd,tag);
@@ -238,19 +235,19 @@ static bool client_round(Peer token, Peer service, bool dual, byte action) {
     return true;
 }
 
-static bool client(Peer token, Peer service, bool dual, const char *action) {
+static bool client(Peer token, Peer service, bool dual, const char *action, const byte tb[32]) {
     bool accepted=true;
     bool fresh=access(RECORD_DIR,F_OK) && access("device.state",F_OK) && access("account.state",F_OK);
     if (!strcmp(action,"register") || (!strcmp(action,"auto") && fresh)) {
         check(fresh,"already registered, use login");
         discard_registration();
         check(!mkdir(PENDING_DIR,0700) && !atexit(discard_registration),"stage registration");
-        accepted=client_round(token,service,dual,REGISTER);
+        accepted=client_round(token,service,dual,REGISTER,tb);
     }
     if (accepted && strcmp(action,"register")) {
         enter_store(false);
         check(!access("device.state",F_OK) && !access("account.state",F_OK),"register first");
-        accepted=client_round(token,service,dual,LOGIN);
+        accepted=client_round(token,service,dual,LOGIN,tb);
     }
     /* 服务器拒绝请求时，另两端也需要收到结束通知。 */
     byte end=DONE;
@@ -273,15 +270,18 @@ static bool launch(bool dual, const char *action) {
         _exit(0);
     }
     close(t[1]);
+    /* 启动程序为这条连接提供共享输入，只有客户端和服务器需要 tb。 */
+    byte tb[32];
+    randombytes_buf(tb,sizeof tb);
     pid_t srv=fork();
     check(srv>=0,"fork server");
     if (!srv) {
         close(s[0]); close(t[0]);
-        server((Peer){s[1],s[1]},dual);
+        server((Peer){s[1],s[1]},dual,tb);
         _exit(0);
     }
     close(s[1]);
-    bool accepted=client((Peer){t[0],t[0]},(Peer){s[0],s[0]},dual,action);
+    bool accepted=client((Peer){t[0],t[0]},(Peer){s[0],s[0]},dual,action,tb);
     close(t[0]); close(s[0]);
     int status;
     check(waitpid(dev,&status,0)==dev && status==0,"device process");
@@ -338,11 +338,16 @@ int main(int argc, char **argv) {
     OQS_init();
     bool accepted=true;
     if (automatic) accepted=launch(dual,action);
-    else if (!strcmp(role,"server")) server(endpoint("server",true),dual);
-    else if (!strcmp(role,"device")) device(endpoint("device",true),dual);
-    else if (!strcmp(role,"client"))
-        accepted=client(endpoint("device",false),endpoint("server",false),dual,action);
-    else check(false,"unknown role");
+    else if (!strcmp(role,"device")) device(endpoint("device",true,NULL),dual);
+    else if (!strcmp(role,"server") || !strcmp(role,"client")) {
+        /* 分终端时，由启动层在建立管道时给两端提供同一份 tb。 */
+        bool owner=!strcmp(role,"server");
+        byte tb[32];
+        if (owner) randombytes_buf(tb,sizeof tb);
+        Peer service=endpoint("server",owner,tb);
+        if (owner) server(service,dual,tb);
+        else accepted=client(endpoint("device",false,NULL),service,dual,action,tb);
+    } else check(false,"unknown role");
     if (feature_path) close(input_dir);
     OQS_destroy();
     check(accepted,"server rejected");

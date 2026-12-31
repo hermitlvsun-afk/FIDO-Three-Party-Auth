@@ -18,3 +18,10 @@
   \endgroup
   \par\begingroup\centering\figtitle{detail-#2}{#3}\par\endgroup
 }
+
+% 跨页图只登记一次。索引的两个页码可分别跳到注册页和登录页。
+\newcommand{\pairedview}[4]{%
+  \noindent\hyperref[view:#2]{\makebox[3.1em][l]{图~\ref*{fig:#1}}#4\enspace\dotfill\enspace\pageref*{view:#2}}%
+  --\hyperref[view:#3]{\pageref*{view:#3}}\par}
+\newcommand{\continuedtitle}[3]{%
+  \par{\small\hyperref[view:#2]{图~\ref*{fig:#1}（续）}\quad #3\par}}

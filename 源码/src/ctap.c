@@ -24,15 +24,15 @@ bool pin_value(byte out[32],const char *pin) {
     return valid_pin(pin) && !crypto_hash_sha256(out,(const byte *)pin,strlen(pin));
 }
 
-bool bind_start(Pending *state, const char *pin) {
-    if(!pin_value(state->pw,pin)) return false;
-    randombytes_buf(state->request.sid,sizeof state->request.sid);
-    pake_start(state);
+bool bind_start(Pending *pending, const char *pin) {
+    if(!pin_value(pending->pw,pin)) return false;
+    randombytes_buf(pending->request.sid,sizeof pending->request.sid);
+    pake_start(pending);
     return true;
 }
 
-bool bind_device(const Device *d, const Request *req, Reply *reply, byte k[32]) {
-    return pake_reply(req,d->pin_hash,reply,k);
+bool bind_device(const Device *d, const Request *request, Reply *reply, byte k[32]) {
+    return pake_reply(request,d->pin_hash,reply,k);
 }
 
 /* 双方按线上字节顺序拼接 transcript = C || T || Request || Reply。
@@ -57,19 +57,20 @@ static void binding_key(const byte k[32],byte bs[32]) {
     sodium_memzero(input,sizeof input);
 }
 
-/* 第三条消息是 CTAP Bind 的扩展，原始 TEMPO 密钥不交给 Auth。 */
-void bind_finish(Pending *p,const Reply *b,byte confirm[32],byte bs[32]) {
+/* 客户端从 TEMPO 候选密钥分别计算第三条消息和本轮命令的绑定密钥。 */
+void bind_finish(Pending *pending, const Reply *reply, byte confirm[32], byte bs[32]) {
     byte k[32];
-    pake_finish(p,b,k);
-    confirmation(k,&p->request,b,confirm);
+    pake_finish(pending,reply,k);
+    confirmation(k,&pending->request,reply,confirm);
     binding_key(k,bs);
     sodium_memzero(k,sizeof k);
-    sodium_memzero(p,sizeof *p);
+    sodium_memzero(pending,sizeof *pending);
 }
 
-bool bind_confirm(byte k[32],const Request *a,const Reply *b,const byte confirm[32],byte bs[32]) {
+bool bind_confirm(byte k[32], const Request *request, const Reply *reply,
+                  const byte confirm[32], byte bs[32]) {
     byte expected[32];
-    confirmation(k,a,b,expected);
+    confirmation(k,request,reply,expected);
     bool ok=!sodium_memcmp(expected,confirm,sizeof expected);
     if(ok) binding_key(k,bs);
     else sodium_memzero(bs,32);
@@ -87,5 +88,5 @@ void auth(byte bs[32], const Frame *command, byte tag[32]) {
 bool validate(byte bs[32], const Frame *command, const byte tag[32], bool (*touch)(void)) {
     byte expected[32];
     auth(bs,command,expected);
-    return !sodium_memcmp(expected,tag,32) && touch();
+    return !sodium_memcmp(expected,tag,32) && touch != NULL && touch();
 }

@@ -1,46 +1,70 @@
-% 三方组合登录。每列顶部是 app/main.c 中负责本轮交互的函数。
-% 标出发给认证器和服务器的两个 LOGIN，帧长与编码见第七章。
-\begin{tikzpicture}[callflow,y=-1.18mm]
-\draw[protocolframe] (0,0)rectangle(164,156);
-\foreach \x/\role/\main in {26/认证器 T/{\src{device()}},82/客户端 C/{\src{client_round()}},138/服务器 S/{\src{server()}}}{
-  \draw[wirepath] (\x,13)--(\x,153);
-  \node[rolebox,minimum width=43mm,minimum height=11mm,font=\sizefig{10.4}{12.7}\bfseries] at (\x,7.5)
-     {\role\\[1pt]{\normalfont\sizefig{9.6}{11}\main}};}
+% 第六章两页共用三列。纵坐标以行为单位，横坐标以毫米为单位。
+\newcommand{\fidoregistrationflow}{\fidoflow{1}}
+\newcommand{\fidologinflow}{\fidoflow{0}}
+\newcommand{\fidoflow}[1]{%
+\begin{tikzpicture}[callflow,y=-4.93mm]
+\newcommand{\byaction}[2]{\ifnum#1=1 ##1\else ##2\fi}
 \newcommand{\phase}[2]{%
-  \draw[callrule] (0,#1)--(164,#1);
-  \node[fill=white,inner xsep=7pt,inner ysep=1.2pt,font=\sizefig{10}{12}\bfseries] at (82,#1){#2};}
-\newcommand{\op}[5]{%
-  \node[fill=white,inner xsep=2pt,inner ysep=1.4pt] at (#1,#2)
-    {\callname{#3}{#4}\enspace #5};}
+  \draw[callrule] (0,##1)--(164,##1);
+  \node[fill=white,inner xsep=7pt,inner ysep=1pt,font=\sizefig{10}{12}\bfseries] at (82,##1){##2};}
 \newcommand{\act}[3]{%
-  \node[fill=white,inner xsep=2pt,inner ysep=1.3pt] at (#1,#2){#3};}
-\phase{18}{建立绑定（CTAP）并申请登录挑战}
-\seqarrow{82}{26}{23}{登录操作码 \src{LOGIN}}
-\act{26}{28}{恢复设备记录}
-\op{82}{28}{bind_start}{bindapi}{生成请求}
-\seqarrow{82}{26}{33}{绑定请求 $m_1$}
-\op{26}{38}{bind_device}{bindapi}{生成应答}
-\seqarrow{26}{82}{43}{绑定应答 $m_2$}
-\op{82}{48}{bind_finish}{bindapi}{生成确认符}
-\seqarrow{82}{26}{53}{密钥确认符 $m_3$}
-\op{26}{57.6}{bind_confirm}{bindapi}{核验确认符}
-\seqarrow{82}{138}{57.6}{申请挑战（\src{LOGIN} 与 $tb$）}
-\act{138}{62.25}{读取账户记录}
-\phase{66.9}{根据挑战构造命令（WebAuthn）}
-\op{138}{71.3}{server_challenge}{challengeapi}{生成挑战}
-\seqarrow{138}{82}{76.3}{\src{challenge}\enspace \withFeature{含随机数 $n$}{含封装密文}}
-\op{82}{81.5}{client_command}{challengeapi}{\withFeature{加入一次性公钥}{构造登录命令}}
-\phase{86.8}{授权本轮命令（CTAP）}
-\op{82}{92.8}{auth}{authapi}{为完整命令计算认证标签 $t$}
-\seqarrow{82}{26}{98.4}{命令 \src{cmd} 与标签 $t$}
-\op{26}{104}{validate}{authapi}{核验认证标签}
-\act{26}{108.6}{标签匹配后调用 \src{touch()}}
-\phase{114.6}{使用凭据并核验响应（WebAuthn）}
-\op{26}{120.6}{device_reply}{authapi}{生成响应}
-\act{26}{125.2}{保存新的计数值}
-\seqarrow{26}{82}{130.8}{\src{answer}\enspace\withFeature{含字段 $D$}{凭据响应}}
-\op{82}{136.4}{client_response}{verifyapi}{\withFeature{恢复盲化因子并加密特征}{补入挑战和 $tb$}}
-\seqarrow{82}{138}{142}{\src{response}\enspace\withFeature{含特征密文}{完整响应}}
-\op{136.8}{147.6}{server_verify}{verifyapi}{\withFeature{核验凭据与特征}{核验凭据}}
-\seqarrow{138}{82}{152.6}{接受或拒绝}
-\end{tikzpicture}
+  \node[fill=white,inner xsep=2pt,inner ysep=1pt] at (##1,##2){##3};}
+\newcommand{\op}[5]{\act{##1}{##2}{\callname{##3}{##4}\enspace ##5}}
+\draw[protocolframe] (0,0)rectangle(164,41.15);
+\foreach \x/\role/\main in {30/认证器 $\mathcal T$/{\src{device()}},82/客户端 $\mathcal C$/{\src{client_round()}},134/服务器 $\mathcal S$/{\src{server()}}}{
+  \draw[wirepath] (\x,2.52)--(\x,39.95);
+  \node[rolebox,minimum width=43mm,minimum height=11mm,font=\sizefig{10.4}{12.7}\bfseries] at (\x,1.44)
+    {\role\\[1pt]{\normalfont\sizefig{9.6}{11}\main}};}
+
+\phase{3.48}{认证器初始化（CTAP Reboot，每次启动）}
+\op{33.5}{4.55}{device_reboot}{setupapi}{生成 P-384 临时密钥对}
+\byaction{%
+  \draw[callrule](0,5.2)--(164,5.2);
+  \act{82}{5.88}{读取\withFeature{参考特征 $w$ 和}{}新 PIN}
+  \seqarrow{82}{30}{6.85}{注册操作码 \src{REGISTER}}
+  \phase{7.85}{首次设置 PIN（CTAP Setup）}
+  \op{30}{8.85}{setup_offer}{setupapi}{导出临时公钥}
+  \seqarrow{30}{82}{9.85}{$Q_{\mathsf T}$}
+  \op{82}{10.85}{setup_client}{setupapi}{协商密钥，加密 PIN 并计算标签}
+  \seqarrow{82}{30}{11.85}{$Q_{\mathsf C}\parallel c_p\parallel t_p$}
+  \op{40.5}{12.85}{setup_device}{setupapi}{核验 $t_p$，解密 PIN，保存 $\mathsf{H}_3(\mathsf{PIN})$}
+}{%
+  \phase{5.85}{重启后恢复设备记录，跳过 Setup}
+  \act{82}{7.5}{读取\withFeature{本次特征 $w'$ 和}{} PIN}
+  \seqarrow{82}{30}{9.05}{登录操作码 \src{LOGIN}}
+  \act{30}{10.65}{\src{load_device()} 读取设备记录}
+  \act{35.5}{12.1}{恢复 PIN 哈希值、私钥\withFeature{、计数值和盲化因子}{和计数值}}
+}
+
+\phase{13.95}{建立本轮绑定（CTAP Bind）}
+\op{82}{14.95}{bind_start}{bindapi}{根据 PIN 生成绑定请求}
+\seqarrow{82}{30}{15.95}{绑定请求 $m_1$}
+\op{30.5}{16.95}{bind_device}{bindapi}{生成应答和候选密钥}
+\seqarrow{30}{82}{17.95}{绑定应答 $m_2$}
+\op{82}{18.95}{bind_finish}{bindapi}{生成确认符并导出绑定密钥}
+\seqarrow{82}{30}{19.95}{密钥确认符 $m_3$}
+\op{34.5}{20.95}{bind_confirm}{bindapi}{核验 $m_3$ 后导出绑定密钥}
+\seqarrow{82}{134}{20.95}{\byaction{注册操作码 \src{REGISTER}}{登录操作码 \src{LOGIN}}}
+
+\phase{21.95}{\byaction{请求注册参数并构造注册命令}{申请挑战并构造登录命令}（WebAuthn）}
+\act{133.5}{22.95}{\byaction{设置算法列表\withFeature{并生成站点密钥对}{}}{读取账户记录，恢复凭据公钥}}
+\op{134}{23.95}{server_challenge}{challengeapi}{\byaction{生成注册参数}{生成挑战}}
+\seqarrow{134}{82}{24.95}{\src{challenge} $=\byaction{\mrch}{\mach\withFeature{\parallel n}{}}$}
+\op{82}{25.95}{client_command}{challengeapi}{构造\byaction{注册}{登录}命令\withFeature{，追加一次性公钥}{}}
+
+\phase{26.95}{命令授权与在场确认（CTAP Auth、Validate）}
+\op{82}{27.95}{auth}{authapi}{为完整命令计算认证标签 $t_{bs}$}
+\seqarrow{82}{30}{28.95}{\src{cmd} $=\byaction{\mrcom}{\macom}\withFeature{\parallel pk_{\mathsf{ot}}}{}$ 与标签 $t_{bs}$}
+\op{30}{29.95}{validate}{authapi}{核验认证标签}
+\act{29}{30.95}{标签匹配后调用 \src{touch()} 确认在场}
+
+\phase{31.95}{\byaction{创建并登记凭据}{生成并核验登录响应}（WebAuthn）}
+\op{34.5}{32.95}{device_reply}{authapi}{按 $UV$ 要求验证用户身份}
+\act{31}{33.95}{\byaction{创建凭据\withFeature{和盲化因子}{}，暂存设备记录}{生成验证符 $\sigma$，保存递增后的计数值}}
+\seqarrow{30}{82}{34.95}{\src{answer} $=\byaction{\mrrsp\withFeature{\parallel\mrrsp'}{}}{\marsp\withFeature{\parallel\marsp'}{}}$}
+\op{82}{35.95}{client_response}{verifyapi}{\withFeature{\byaction{恢复盲化因子 $s$，加密 $w\oplus s$}{恢复盲化因子 $s'$，加密 $n\parallel(w'\oplus s')$}}{在凭据响应前加上 $\mathsf{tb}$}}
+\seqarrow{82}{134}{36.95}{\src{response} $=\byaction{\mrcl\parallel\mrrsp\withFeature{\parallel C_{ws}}{}}{\macl\parallel\marsp\withFeature{\parallel C_{w's}}{}}$}
+\op{131.5}{37.95}{server_verify}{verifyapi}{\byaction{核验注册响应}{核验凭据\withFeature{并比对特征}{}}}
+\act{132}{38.95}{\byaction{通过后登记公钥\withFeature{和参考特征密文}{}}{凭据核验通过后更新计数值}}
+\seqarrow{134}{82}{40}{\byaction{注册结果}{登录结果}}
+\end{tikzpicture}}

@@ -72,6 +72,9 @@
 \manualcontents
 
 \input{figures/insert}
+\input{figures/login}
+\newcommand{\fidoflowtitle}{FIDO 双因子注册与登录的三方调用流程}
+\newcommand{\dualflowtitle}{WebAuthn 双因子注册与登录交互}
 \vspace{13pt}
 {\large\bfseries 插图索引}\par
 \begingroup
@@ -82,10 +85,9 @@
 \viewfig{view:framework}{detail-framework}{FIDO 三方认证中命令授权与站点验证的分工}
 \viewfig{modmap}{modules}{程序入口、协议实现与密码算法依赖}
 \viewfig{view:ctap}{detail-ctap}{CTAP 认证器初始化、PIN 设置、绑定与命令授权}
-\viewfig{view:credential}{detail-credential}{WebAuthn 凭据注册与登录交互}
-\viewfig{view:factor}{detail-factor}{双因子模式下的盲化因子传递、特征加密与比对}
-\viewfig{view:login}{splitseq}{双因子登录中的三方消息与接口调用}
-\viewfig{session}{state}{等待应答期间保留的本地状态与收发的消息}
+\pairedview{detail-credential}{credential}{credential-login}{\dualflowtitle}
+\pairedview{splitseq}{fido-register}{login}{\fidoflowtitle}
+\viewfig{session}{state}{三方等待消息时保留的本地状态}
 \viewfig{fields}{response}{双因子登录时客户端如何组装完整响应}
 \viewfig{view:frames}{frames}{双因子注册与登录的四帧正文布局}
 \vspace{5pt}
@@ -93,29 +95,27 @@
 \endgroup
 \clearpage\section{项目概述}\label{ch:1}
 \sub{项目背景与目标}\label{intro}
-本项目用 C 语言演示 FIDO 双因子认证。登录时，服务器既要确认认证器持有与已登记公钥对应的私钥，也要核对用户本次提供的生物特征是否与注册时的特征相符。
+本项目用 C 语言实现 FIDO 双因子认证。登录时，服务器既要确认认证器持有与登记公钥对应的私钥，也要核对本次提供的生物特征是否与注册时的参考特征相符。
 
-注册时，认证器保管凭据私钥，服务器登记公钥并保存加密的参考特征。登录时，服务器发出新的随机挑战，核验认证器的响应，并将本次特征与参考特征进行比对。
+每份特征用 512 位二进制串表示。两份特征之间的差异不超过 150 位时，比对通过。
 
-本例用 512 位二进制串表示每份特征。两份特征中取值不同的位数不超过 150 时，比对通过。只有凭据和特征均通过验证，服务器才接受登录。
-
-个人识别码（PIN）用于本地授权。用户在客户端输入 PIN，服务器不接收 PIN。
+个人识别码（PIN）用于授权客户端使用认证器。服务器不接收 PIN。
 
 \sub{协议功能}\label{functions}
-\textbf{设置 PIN 与绑定}\quad 首次注册时，用户设置 PIN，认证器保存 PIN 的哈希值。每次注册或登录时，客户端和认证器都以 PIN 哈希值为口令，协商本次操作使用的绑定密钥。
+\textbf{设置 PIN 与绑定}\quad 首次注册时，认证器保存 PIN 的哈希值。每次注册或登录，客户端与认证器都用 PIN 哈希值协商绑定密钥。客户端用该密钥为命令计算认证标签。认证器核验标签并确认用户在场后才执行命令。
 
-\textbf{注册凭据}\quad 认证器创建凭据，同时生成盲化因子，即与特征等长的随机掩码。客户端将参考特征与盲化因子逐位异或，再加密发送。服务器保存密文、凭据标识符和凭据公钥。
+\textbf{注册凭据}\quad 认证器生成凭据密钥对和盲化因子。盲化因子是与特征等长的随机掩码。客户端将参考特征与掩码逐位异或，再加密提交给服务器。服务器登记凭据标识符、公钥和参考特征密文。
 
-\textbf{用凭据登录}\quad 客户端根据挑战构造命令并计算认证标签。认证器核验标签并确认用户在场后生成响应。客户端用同一盲化因子处理本次特征，将加密结果连同凭据响应提交给服务器。
+\textbf{用凭据登录}\quad 服务器用凭据公钥生成登录挑战。认证器用私钥处理挑战，生成凭据响应。客户端用注册时的盲化因子处理本次特征，加密后与凭据响应一并提交。服务器核验凭据并比对特征，两项均通过才接受登录。
 
 \begin{center}
 \begin{tikzpicture}[flow,x=1mm,y=1mm]
 \node[rolebox,minimum width=32mm,minimum height=21mm] (t) at (16,0)
-  {认证器 T\\[4pt]\normalfont\small 保管凭据私钥};
+  {认证器 $\mathcal T$\\[4pt]\normalfont\small 保管凭据私钥};
 \node[rolebox,minimum width=32mm,minimum height=21mm] (c) at (82,0)
-  {客户端 C\\[4pt]\normalfont\small 盲化并加密特征};
+  {客户端 $\mathcal C$\\[4pt]\normalfont\small 盲化并加密特征};
 \node[rolebox,minimum width=32mm,minimum height=21mm] (s) at (148,0)
-  {服务器 S\\[4pt]\normalfont\small 核验凭据与特征};
+  {服务器 $\mathcal S$\\[4pt]\normalfont\small 核验凭据与特征};
 \foreach \x/\y/\request/\reply in {32/66/命令与标签/设备响应,98/132/登录挑战/{响应与特征密文}}{
   \draw[packet,shorten <=1.2pt,shorten >=1.2pt] (\y,3.9)--node[msgtext]{\request}(\x,3.9);
   \draw[packet,shorten <=1.2pt,shorten >=1.2pt] (\x,-3.9)--node[midway,below=1.5pt,inner sep=1pt]{\reply}(\y,-3.9);}
@@ -124,24 +124,24 @@
 \end{center}
 
 \sub{项目实现范围}\label{scope}
-示例程序 \code{fido-demo} 在本机用三个进程分别模拟客户端、认证器和服务器。一个账户目录对应一个站点、一个用户和一个认证器。程序退出后，再次登录时指定原目录即可复用已登记的凭据。
+示例程序 \code{fido-demo} 在本机用三个进程分别模拟客户端、认证器和服务器。一个账户目录对应一个站点、一个用户和一个认证器。重启程序后，指定原目录即可复用凭据。
 
-客户端直接读取已提取并量化的生物特征。默认使用合成样本，也可从二进制文件读取。编译与运行步骤见第~\ref{buildenv}~节。第~\ref{inputs}~节用一份参考样本和两份登录样本演示如何检验比对阈值。
+示例默认使用预设 PIN 和合成样本，认证器的在场确认回调 \code{touch()} 直接返回成功。客户端也可从文件读取已提取并量化的特征。首次编译和运行见第~\ref{buildenv}~节。
 \clearpage\section{系统结构}\label{ch:2}
 \sub{系统参与方}\label{roles}
-客户端 C 根据服务器 S 的挑战构造命令，交给认证器 T 处理，再向服务器提交响应。
+服务器 $\mathcal S$ 向客户端 $\mathcal C$ 发送注册参数或登录挑战。客户端构造命令，交给认证器 $\mathcal T$ 处理，再向服务器提交完整响应。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.22}
 \tabletitle{ids}{三方的职责与主要数据}
 \begin{tabularx}{.99\linewidth}{@{}l>{\raggedright\arraybackslash}p{56mm}>{\raggedright\arraybackslash}X@{}}\toprule
 参与方 & 主要职责 & 主要数据\\\midrule
-认证器 T & 核验命令，创建和使用凭据 & PIN 哈希值、凭据标识符、凭据私钥、\newline 计数器和盲化因子\\
-客户端 C & 构造命令，加密特征并提交响应 & PIN、特征、挑战、绑定密钥和站点公钥\\
-服务器 S & 登记凭据，核验响应并比对特征 & 用户标识符、凭据标识符、凭据公钥、\newline 计数器、站点密钥对和参考特征密文\\\bottomrule
+认证器 $\mathcal T$ & 核验命令，创建和使用凭据 & PIN 哈希值、凭据标识符、凭据私钥、\newline 计数器和盲化因子\\
+客户端 $\mathcal C$ & 构造命令，加密特征并提交响应 & PIN、特征、挑战、绑定密钥和站点公钥\\
+服务器 $\mathcal S$ & 登记凭据，核验响应并比对特征 & 用户标识符、凭据标识符、凭据公钥、\newline 计数器、站点密钥对和参考特征密文\\\bottomrule
 \end{tabularx}\par\endgroup
 
-注册时，服务器分配用户标识符 $uid$，认证器生成凭据标识符 $cid$。登录时，服务器用 $uid$ 核对账户，用 $cid$ 核对凭据。
+注册时，客户端提供用户名 $\idU$，服务器分配用户标识符 $\mathsf{uid}$，认证器生成凭据标识符 $\mathsf{cid}$。登录时，服务器用 $\mathsf{uid}$ 核对账户，用 $\mathsf{cid}$ 核对凭据。
 
 \sub{协议组成与模块关系}\label{view:framework}
 客户端与认证器协议（CTAP）负责本地命令授权，Web 认证协议（WebAuthn）负责凭据注册和挑战应答认证。图~\ref{fig:detail-framework} 中，$\mathcal F$ 表示理想功能，箭头指向所依赖的功能。
@@ -151,11 +151,11 @@
 \figtitle{detail-framework}{FIDO 三方认证中命令授权与站点验证的分工}
 \endgroup
 
-\textbf{本地授权}\quad 客户端与认证器通过口令认证密钥交换（PAKE）和密钥确认建立绑定状态 $bs$。本例以 $bs$ 为绑定密钥。客户端用它计算认证标签，认证器核验标签并确认用户在场。
+\textbf{本地授权}\quad 客户端与认证器通过口令认证密钥交换（PAKE）和密钥确认得到绑定密钥 $\mathsf{bs}$，用于认证本轮命令。
 
-\textbf{站点验证}\quad 服务器用凭据公钥封装会话密钥，随挑战发送封装密文。认证器用凭据私钥解封装，再用所得密钥生成登录验证符。服务器检查验证符是否匹配，并比对两份生物特征。
+\textbf{站点验证}\quad 服务器用凭据公钥封装会话密钥，将密文作为登录挑战。认证器用私钥解封装后，以所得密钥生成登录验证符，供服务器核验。
 
-认证器决定是否执行命令。服务器在凭据和特征均通过验证后才接受登录。
+认证器决定是否执行命令，服务器根据凭据核验和特征比对结果决定是否接受登录。
 
 \clearpage\phantomsection\label{view:modules}
 \sub{源码组织与模块依赖}\label{modmap}
@@ -168,15 +168,15 @@
 \figtitle{detail-modules}{程序入口、协议实现与密码算法依赖\label{fig:modules}}
 \end{center}
 
-程序从 \code{app/main.c} 中的 \code{main()} 开始执行。同一文件中的 \code{client()}、\code{device()} 和 \code{server()} 分别负责客户端、认证器和服务器的处理流程。
+程序入口是 \code{app/main.c} 中的 \code{main()}。同一文件中的 \code{client()}、\code{device()} 和 \code{server()} 分别负责客户端、认证器和服务器。
 
-以登录为例，客户端先调用 \code{src/webauthn.c} 中的接口构造命令，再调用 \code{src/ctap.c} 中的接口计算认证标签。认证器按相反的顺序调用这两个模块，先核验标签并确认用户在场，再生成凭据响应。客户端将凭据响应和特征密文一并提交给服务器。三方的调用顺序见第~\ref{ch:6}~章。
+收到登录挑战后，客户端调用 \code{src/webauthn.c} 中的 \code{client_command()} 构造命令，再调用 \code{src/ctap.c} 中的 \code{auth()} 为这条命令计算认证标签。认证器通过 CTAP 核验标签并确认用户在场后，才调用 WebAuthn 接口生成凭据响应。三方的调用顺序见第~\ref{ch:6}~章。
 
 \clearpage\section{密码算法与参数}\label{ch:3}
 \sub{CTAP 中的密码算法}\label{algscope}
-首次设置 PIN 时，双方从 ECDH 共享值 $Z$ 派生加密密钥和消息认证密钥。认证器核验标签后，解密 PIN 并保存其哈希值。
+首次设置 PIN 时，双方通过 ECDH 协商共享值 $Z$，由此派生加密密钥和消息认证密钥。认证器核验标签后，解密 PIN 并保存其哈希值。
 
-TEMPO 是一种基于格的两消息口令认证密钥交换协议。本例基于 ProjectTempo 的 A1-768 参考实现\footnote{TEMPO 论文\enspace\href{https://eprint.iacr.org/2025/1399}{\color{protocol}\texttt{eprint.iacr.org/2025/1399}}\quad 项目源码\enspace\href{https://github.com/afonsoarriaga/ProjectTempo}{\color{protocol}\texttt{github.com/afonsoarriaga/ProjectTempo}}}，适配说明见 \code{src/vendor/README.md}。绑定时，客户端对输入的 PIN 求哈希，认证器读取已保存的哈希值。双方以各自的哈希值为口令运行 TEMPO。
+TEMPO 是一种基于格的两消息口令认证密钥交换协议。本示例采用 \mbox{ProjectTempo} 的 \mbox{A1-768} 参考实现\footnote{TEMPO 论文\enspace\href{https://eprint.iacr.org/2025/1399}{\color{protocol}\texttt{eprint.iacr.org/2025/1399}}\quad 项目源码\enspace\href{https://github.com/afonsoarriaga/ProjectTempo}{\color{protocol}\texttt{github.com/afonsoarriaga/ProjectTempo}}}。客户端对用户输入的 PIN 计算哈希值，认证器读取设置 PIN 时保存的哈希值。双方将各自的哈希值作为 TEMPO 的口令输入。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.10}
@@ -185,18 +185,18 @@ TEMPO 是一种基于格的两消息口令认证密钥交换协议。本例基�
 应用环节 & 密码算法 & 用途\\\midrule
 计算共享值 & ECDH（P-384） & 用本端临时私钥和对方公钥计算共享值 $Z$。\\
 密钥派生 & HKDF-SHA-256 & 从共享值派生加密密钥和消息认证密钥。\\
-PIN 加密 & AES-256-CBC & 本例使用随机初始化向量，加密末尾补零的 PIN。\\
+PIN 加密 & AES-256-CBC & 用随机初始化向量加密补零后的 PIN。\\
 PIN 密文认证 & HMAC-SHA-256 & 对初始化向量和 PIN 密文一起计算认证标签。\\
-PIN 哈希 & SHA-256 & 计算 PIN 哈希值，作为绑定时使用的口令。\\\midrule
-口令认证密钥交换 & TEMPO A1-768 & 客户端和认证器分别得到候选密钥 $k_C$ 和 $k_T$。\\
+PIN 哈希 & SHA-256 & 用原始 PIN 计算 $\mathsf{H}_3(\mathsf{PIN})$，作为绑定口令。\\\midrule
+口令认证密钥交换 & TEMPO A1-768 & 客户端和认证器分别得到候选密钥 $k_{\mathsf{C}}$ 和 $k_{\mathsf{T}}$。\\
 密钥确认与派生 & SHAKE256 & 分别以 \code{auth} 和 \code{key} 为前缀，计算密钥确认符和绑定密钥。\\
 命令认证 & HMAC-SHA-256 & 用绑定密钥生成和核验整条命令的认证标签。\\\bottomrule
 \end{tabularx}\par\endgroup
 
 \sub{WebAuthn 中的密码算法}\label{webcrypto}
-注册时，认证器使用密钥封装机制（KEM）生成凭据密钥对。本例采用 ML-KEM。凭据私钥 $sk$ 由认证器保管，服务器将公钥 $pk$ 登记在用户账户下。
+凭据认证采用密钥封装机制（KEM）。注册时，认证器用 ML-KEM 生成凭据密钥对，保管私钥 $sk$，服务器登记公钥 $pk$。
 
-登录时，服务器用 $pk$ 封装得到密文 $\varphi$ 和会话密钥 $K$，将 $\varphi$ 随挑战发出。认证器用 $sk$ 解封装得到 $K'$，再用 $K'$ 计算消息认证码（MAC），作为登录验证符 $\sigma$。服务器用 $K$ 核验 $\sigma$，确认认证器持有对应的私钥（见第~\ref{authentication}~节）。
+登录时，服务器用 $pk$ 封装得到会话密钥 $K$ 和密文 $\phi$，保留 $K$，将 $\phi$ 作为挑战发给客户端。认证器用 $sk$ 解封装得到 $K'$，再用 $K'$ 计算消息认证码（MAC），作为登录验证符 $\sigma$。服务器用 $K$ 核验 $\sigma$，确认认证器持有对应的私钥（见第~\ref{authentication}~节）。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.10}
@@ -204,20 +204,20 @@ PIN 哈希 & SHA-256 & 计算 PIN 哈希值，作为绑定时使用的口令。\
 \begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
 应用环节 & 密码算法 & 用途\\\midrule
 封装与解封装 & ML-KEM & 服务器与认证器利用凭据密钥对建立本轮会话密钥。\\
-哈希计算 & BLAKE2b-256 & 客户端计算请求哈希值，服务器独立复算。认证器和服务器分别计算站点标识符的哈希值。\\
-登录响应认证 & HMAC-SHA512-256 & 对站点标识符的哈希值、计数值、标志和请求哈希值计算 HMAC-SHA-512，取前 256 位。\\\bottomrule
+哈希计算 $\mathsf{H}$ & BLAKE2b-256 & 客户端计算 $h$，服务器在登录时复算。认证器和服务器各自计算站点标识符的哈希值。\\
+登录响应认证 & HMAC-SHA-512 & 对认证数据和请求哈希值 $h$ 计算消息认证码，取前 256 位作为验证符 $\sigma$。\\\bottomrule
 \end{tabularx}\par\endgroup
 
 \newtopic{生物特征保护算法}\label{biocrypto}
 注册时，认证器为凭据生成盲化因子 $s$，客户端将参考特征 $w$ 与 $s$ 逐位异或。登录时，客户端用同一个 $s$ 处理本次特征 $w'$。本例中，$s$、$w$ 和 $w'$ 均为 512 位。
 
-汉明距离 $d_H$ 是两份特征中取值不同的位数。与同一盲化因子异或后，原来相同的位仍然相同，原来不同的位仍然不同，因此
+汉明距离 $\mathsf{dis}$ 是两份特征中取值不同的位数。两份特征与同一盲化因子异或后，取值不同的位置不变，汉明距离也不变。
 \[
- d_H(w\oplus s,w'\oplus s)=d_H(w,w').
+ \mathsf{dis}(w\oplus s,w'\oplus s)=\mathsf{dis}(w,w').
 \]
 服务器解密后可以直接比较两份盲化后的特征。本例将汉明距离的阈值设为 150。
 
-认证器向客户端传递盲化因子，客户端向服务器提交特征密文。这两步使用独立的密钥。登录时，服务器另发一个随机数，客户端将它和盲化后的特征一起加密（见第~\ref{features}~节）。
+认证器向客户端传递盲化因子，客户端向服务器提交特征密文。这两步使用独立的密钥。登录时，服务器随挑战发送随机数 $n$。客户端将 $n$ 和盲化后的特征一起加密（见第~\ref{features}~节）。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.15}
@@ -229,159 +229,188 @@ PIN 哈希 & SHA-256 & 计算 PIN 哈希值，作为绑定时使用的口令。\
 \end{tabularx}\par\endgroup
 
 \sub{凭据算法与参数协商}\label{kem}
-注册时，服务器在挑战消息中附上候选算法列表 $L$。密钥封装参数按优先级从高到低依次为 \mbox{ML-KEM-1024}、\mbox{ML-KEM-768} 和 \mbox{ML-KEM-512}，消息认证均采用 \mbox{HMAC-SHA512-256}。
+注册时，服务器发送候选算法列表 $\mathsf{pkCP}$，每一项给出密钥封装算法 $\Sigma$ 和消息认证算法 $\macAlg$。$\Sigma$ 按优先级依次为 \mbox{ML-KEM-1024}、\mbox{ML-KEM-768} 和 \mbox{ML-KEM-512}，$\macAlg$ 均采用 \mbox{HMAC-SHA-512}，截取前 256 位。
 
-认证器从 $L$ 中选择自己支持的第一个算法组合，并生成凭据密钥对。示例认证器支持全部三组参数，因此新凭据采用 \mbox{ML-KEM-1024}。注册成功后，认证器和服务器分别保存协商结果，后续登录沿用该组合。
+认证器从 $\mathsf{pkCP}$ 中选择自己支持的第一个算法组合，并生成凭据密钥对。示例认证器支持全部三组参数，选用 \mbox{ML-KEM-1024}。服务器核对算法组合和公钥后登记凭据。后续登录沿用登记的组合。
 
 协商结果只适用于凭据。第~\ref{biocrypto}~节中，传递盲化因子和加密特征各用一对独立的密钥，密钥封装均采用 \mbox{ML-KEM-1024}。
 
 \clearpage\section{CTAP 协议设计与实现}\label{ch:4}
 \code{src/provision.c} 实现认证器初始化和 PIN 设置，\code{src/ctap.c} 实现绑定与命令授权（\flowref{ctap}）。
 \sub{认证器初始化与 PIN 设置}\label{setup}
-认证器每次上电时执行初始化（Reboot）。本例在认证器进程启动时调用 \code{device_reboot()}，只生成 P-384 临时密钥对 $(Q_T,x_T)$。首次设置 PIN（Setup）从认证器发送 $Q_T$ 开始。再次登录时，认证器恢复设备记录后直接进入绑定。
+认证器进程每次启动时调用 \code{device_reboot()}，生成 P-384 临时密钥对 $(Q_{\mathsf{T}},x_{\mathsf{T}})$，完成初始化（Reboot）。仅首次注册时，认证器才发送 $Q_{\mathsf{T}}$，开始设置 PIN（Setup）。重启后登录时，认证器恢复设备记录，直接进入绑定。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.13}
 \tabletitle{267}{首次设置 PIN 时双方调用的接口与交换的消息}
 \begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
 执行端 & 接口 & 处理与输出\\\midrule
-认证器 & \code{setup_offer()} & 按未压缩格式导出公钥 $Q_T$，私钥 $x_T$ 留在认证器。\\
-客户端 & \code{setup_client()} & 检查 PIN 和 $Q_T$，生成临时密钥对，派生加密密钥和消息认证密钥。输出公钥 $Q_C$、PIN 密文 $c_p$ 和认证标签 $t_p$。\\
-认证器 & \code{setup_device()} & 用 $x_T$ 和 $Q_C$ 派生密钥，验证 $t_p$ 后解密 $c_p$。检查填充和 PIN，将 PIN 哈希值写入 \code{Device} 结构体的 \code{pin_hash} 字段。\\\bottomrule
+认证器 & \code{setup_offer()} & 按未压缩格式导出公钥 $Q_{\mathsf{T}}$，私钥 $x_{\mathsf{T}}$ 留在认证器。\\
+客户端 & \code{setup_client()} & 检查 PIN 和 $Q_{\mathsf{T}}$，生成临时密钥对，派生加密密钥和消息认证密钥。在 PIN 末尾补零得到 $P_{\mathsf{PIN}}$，加密后发送 $Q_{\mathsf{C}}$、密文 $c_p$ 和认证标签 $t_p$。\\
+认证器 & \code{setup_device()} & 用 $x_{\mathsf{T}}$ 和 $Q_{\mathsf{C}}$ 派生密钥，验证 $t_p$ 后解密 $c_p$。检查并去除零填充，验证 PIN 格式后，将 $\mathsf{H}_3(\mathsf{PIN})$ 写入 \code{Device} 结构体的 \code{pin_hash} 字段。\\\bottomrule
 \end{tabularx}\par\endgroup
 
 \sub{绑定请求、应答与确认}\label{binding}
-每次注册或登录都要重新绑定（Bind）。双方用各自的 PIN 哈希值执行 TEMPO，得到候选密钥 $k_C$ 和 $k_T$。本例的第三条消息是客户端发给认证器的密钥确认符。
+每次注册或登录都要绑定（Bind）。双方通过 TEMPO 得到候选密钥 $k_{\mathsf{C}}$ 和 $k_{\mathsf{T}}$。客户端发送第三条消息，供认证器确认双方持有相同的候选密钥。
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.12}
 \tabletitle{bind}{绑定请求、应答和密钥确认符的生成与处理}
 \begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
 执行端 & 接口 & 处理与输出\\\midrule
 客户端 & \code{bind_start()} & 将随机会话标识符 $sid$ 和 TEMPO 的首条消息拼成请求 $m_1$。\\
-认证器 & \code{bind_device()} & 调用 TEMPO 生成应答 $m_2$，保留 $m_1$、$m_2$ 和 $k_T$。\\
-客户端 & \code{bind_finish()} & 处理 $m_2$，用 $k_C$ 计算确认符 $a$，导出绑定密钥 $bs_C$。\\
-认证器 & \code{bind_confirm()} & 用 $k_T$ 计算 $a'$。若 $a'=a$，导出 $bs_T$，否则终止绑定。\\\bottomrule
+认证器 & \code{bind_device()} & 调用 TEMPO 生成应答 $m_2$，保留 $m_1$、$m_2$ 和 $k_{\mathsf{T}}$。\\
+客户端 & \code{bind_finish()} & 处理 $m_2$，用 $k_{\mathsf{C}}$ 计算确认符 $a$，导出绑定密钥 $\mathsf{bs}_{\mathsf{C}}$。\\
+认证器 & \code{bind_confirm()} & 用 $k_{\mathsf{T}}$ 计算 $a'$。若 $a'=a$，导出 $\mathsf{bs}_{\mathsf{T}}$，否则终止绑定。\\\bottomrule
 \end{tabularx}\par\endgroup
 
-双方把角色标识 C、T 与前两条消息依次拼接，得到交换记录 $tr=\mathtt{CT}\parallel m_1\parallel m_2$。用 $k$ 表示各自的候选密钥，确认符和绑定密钥的计算方法为
+双方将角色标识 \code{C}、\code{T} 与前两条消息依次拼接，得到交换记录 $tr=\mathtt{CT}\parallel m_1\parallel m_2$。下式中，$k$ 是本端的候选密钥，SHAKE256 的输出长度以字节计。
 \[
- a=\mathrm{SHAKE256}(\mathtt{auth}\parallel k\parallel tr,32),\qquad
- bs=\mathrm{SHAKE256}(\mathtt{key}\parallel k,32).
+ a=\mathsf{SHAKE256}(\mathtt{auth}\parallel k\parallel tr,32),\qquad
+ \mathsf{bs}=\mathsf{SHAKE256}(\mathtt{key}\parallel k,32).
 \]
 \sub{命令授权与用户在场}\label{authorize}
-客户端调用 \code{auth()} 计算命令 $M$ 的认证标签 $t$，发送 $(M,t)$。认证器调用 \code{validate()} 计算本地标签 $t'$。双方在计算标签后各自清除绑定密钥。只有 $t'=t$ 时，认证器才调用 \code{touch()} 确认用户在场。确认后，认证器执行命令（\flowref{credential}）。
+客户端调用 \code{auth()} 计算标签 $t_{bs}$ 并清除绑定密钥 $\mathsf{bs}_{\mathsf C}$，随后发送命令和标签 $(M,t_{bs})$。认证器调用 \code{validate()} 复算标签并清除 $\mathsf{bs}_{\mathsf T}$。标签匹配后才调用 \code{touch()}，确认用户在场后执行命令（\flowref{credential}）。
 
 \manualplate{ctap}{CTAP 认证器初始化、PIN 设置、绑定与命令授权}
 \clearpage\section{WebAuthn 协议设计与实现}\label{ch:5}
-\code{src/webauthn.c} 用\flowref{credential}中的五个接口处理注册和登录。下标 $r$ 表示注册，$a$ 表示登录。$H$ 为 BLAKE2b-256。标志 $f=(\mathrm{UP},\mathrm{UV})$ 分别表示用户在场和用户验证。
-
-\sub{注册凭据}\label{registration}
-\textbf{构造注册命令}\quad 客户端用随机值模拟令牌绑定状态 $tb$，申请挑战时将它发给服务器。服务器调用 \code{server_challenge()} 生成挑战 $ch$ 和用户标识符 $uid$，连同站点标识符、算法列表 $L$ 和 UV 要求发回。客户端调用 \code{client_command()} 核对站点，将 $data=ch\parallel tb$ 的哈希值 $h$ 写入命令 $M_r$。
-
-\textbf{创建凭据}\quad 命令通过 CTAP 验证后，认证器调用 \code{device_reply()}，按 $L$ 的顺序选出支持的首个算法组合 $alg$，生成凭据密钥对 $(pk,sk)$ 和凭据标识符 $cid$。私钥 $sk$ 留在认证器。响应中的 $id_U$ 为用户名 \code{alice}，$0_{64}$ 表示计数器初值为零。
-\[
- R_r=H(site)\parallel id_U\parallel 0_{64}\parallel cid\parallel pk\parallel alg\parallel f .
-\]
-\textbf{登记公钥}\quad \code{client_response()} 在 $R_r$ 前加上 $data$。服务器调用 \code{server_verify()} 核对 $data$、站点、用户名和标志，确认计数器初值为零、$alg\in L$ 且公钥长度和编码正确，再登记凭据。
-
-\sub{用已登记的凭据登录}\label{authentication}
-\textbf{构造登录命令}\quad 服务器调用 \code{server_challenge()} 生成新挑战 $ch$，用已登记的公钥封装会话密钥 $K$。服务器发送 $ch$ 和封装密文 $\varphi$，保留 $K$。客户端用本轮的 $ch$ 和 $tb$ 组成 $data$，调用 \code{client_command()} 将 $h=H(data\parallel\varphi)$ 和 $\varphi$ 写入命令 $M_a$。
-
-\textbf{生成登录响应}\quad 认证器调用 \code{device_reply()} 核对站点，将计数器 $ctr$ 加一，用私钥解封装得到 $K'$，再计算认证数据 $ad$、登录验证符 $\sigma$ 和凭据响应 $R_a$。
-\[
-\begin{aligned}
- ad &= H(site)\parallel ctr\parallel f,\\
- \sigma &= \mathrm{Trunc}_{256}\bigl(\mathrm{HMAC\!-\!SHA512}(K',ad\parallel h)\bigr),\\
- R_a &= cid\parallel ad\parallel\sigma\parallel uid .
-\end{aligned}
-\]
-\textbf{核验响应}\quad \code{client_response()} 在 $R_a$ 前加上 $data$。服务器调用 \code{server_verify()} 核对 $data$、$cid$、$uid$、站点和标志，要求 $ctr$ 大于已保存的值。服务器复算 $h$，用 $K$ 核验 $\sigma$。凭据核验通过后更新计数值，登录还需通过特征验证。
-
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.17}
-\tabletitle{tags}{命令的认证标签与登录验证符}
-\begin{tabularx}{.99\linewidth}{@{}lllX@{}}\toprule
-值 & 生成方 & 验证方 & 计算范围\\\midrule
-$t$ & 客户端 & 认证器 & 用绑定密钥对完整命令计算 HMAC-SHA-256。\\
-$\sigma$ & 认证器 & 服务器 & 用会话密钥对 $ad\parallel h$ 计算 HMAC-SHA-512 并截断。\\\bottomrule
-\end{tabularx}\par\endgroup
-
-\newtopic{盲化因子的传递与特征比对}\label{features}
-客户端在注册时读取参考特征 $w$，在登录时读取本次特征 $w'$。两次使用的盲化因子 $s$ 均由认证器提供。凭据认证所需的消息见\flowref{credential}，双因子模式增加的字段见\flowref{factor}。
-
-\textbf{传递盲化因子}\quad 客户端每轮调用 \code{client_command()} 生成一次性密钥对 $(pk_o,sk_o)$，将 $pk_o$ 追加到凭据命令末尾。认证标签覆盖完整命令。认证器在注册时生成 $s$，登录时沿用原值。\code{device_reply()} 用 $pk_o$ 封装得到 $(\varphi_o,K_o)$，在凭据响应后追加字段
-\[
- D=\varphi_o\parallel (s\oplus\mathrm{PRG}(K_o)).
-\]
-$\mathrm{PRG}(K_o)$ 是与 $s$ 等长的伪随机串，$\oplus$ 表示逐位异或。客户端调用 \code{client_response()}，用 $sk_o$ 解封装 $\varphi_o$ 得到 $K_o$，再将 $D$ 的第二项与 $\mathrm{PRG}(K_o)$ 异或，恢复盲化因子 $s$。
-
-\textbf{加密特征}\quad 服务器在注册时生成站点密钥对。客户端从 \code{site.pub} 读取站点公钥 $pk_S$，用它加密盲化后的特征。关联数据 $A=H(site)\parallel uid\parallel cid$ 将密文与站点、用户和凭据关联起来。登录时，服务器在挑战 $ch$ 之外另发随机数 $n$。客户端将 $n$ 和盲化后的本次特征一同加密。
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.31}
-\tabletitle{box}{特征密文的内容及其在完整响应中的位置}
-\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}llcl@{}}\toprule
-操作 & 加密前的内容 & 特征密文 & 提交给服务器的响应\\\midrule
-注册 & $w\oplus s$ & $E_0$ & $data\parallel R_r\parallel E_0$\\
-登录 & $n\parallel (w'\oplus s)$ & $E_1$ & $data\parallel R_a\parallel E_1$\\\bottomrule
-\end{tabular*}\par\endgroup
-
-\textbf{比对特征}\quad 注册时，服务器保存参考特征密文 $E_0$。登录时，服务器调用 \code{server_verify()}，由其中的 \code{second_factor()} 解密 $E_1$，核对随机数 $n$，再解密 $E_0$。随后调用 \code{include/biometric.h} 中的 \code{bio_distance()} 计算两份盲化特征的汉明距离。
-
-两份密文均解密成功、随机数一致且汉明距离不超过 150 时，特征验证通过。服务器只在凭据和特征均通过验证时接受登录。盲化前后汉明距离相同的原因见第~\ref{biocrypto}~节，样本格式见第~\ref{encoding}~节。
-
-\manualplate{credential}{WebAuthn 凭据注册与登录交互}
-\manualplate{factor}{双因子模式下的盲化因子传递、特征加密与比对}
-\clearpage\section{FIDO 三方组合认证协议}\label{ch:6}
-注册时，认证器创建凭据，服务器登记公钥。程序重启后，两端分别恢复设备记录和账户记录。客户端重新发起绑定，服务器为这次登录生成新的挑战。
-
-三个进程的调度代码位于 \code{app/main.c}。\code{client()} 根据启动参数和注册记录选择操作，再调用 \code{client_round()} 完成一次注册或登录。\code{device()} 和 \code{server()} 分别在认证器和服务器进程中处理请求。
-
 \begingroup
 \ctexset{subsection/beforeskip=7pt,subsection/afterskip=3pt}
 \setlength{\parskip}{4pt}
-\sub{首次注册与凭据登记}\label{commit}
-首次注册时，用户设置 PIN，客户端随即用该 PIN 发起绑定。客户端发出密钥确认符后，向服务器申请注册挑战。后续步骤见表~\ref{tab:regcycle}。
+\setlength{\abovedisplayskip}{6pt}\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}\setlength{\belowdisplayshortskip}{4pt}
+注册时，服务器登记凭据公钥和参考特征密文。登录时，服务器用公钥生成挑战，核验凭据响应并比对特征（\flowref{credential}）。
+
+假设客户端与服务器已通过安全信道共享令牌绑定状态 $\mathsf{tb}$（第~\ref{integration}~节）。
+
+\sub{注册凭据}\label{registration}
+\textbf{构造注册命令}\quad 服务器发出的注册参数 $\mrch$ 包含站点标识符 $\idS$、随机分配的用户标识符 $\mathsf{uid}$、候选算法列表 $\mathsf{pkCP}$ 和用户验证要求 $UV$。客户端核对站点，加入用户名 $\idU$ 和摘要 $h=\mathsf{H}(\mathsf{tb})$，设置用户在场标志 $UP$，生成命令 $\mrcom$。
+
+\textbf{创建凭据}\quad 认证器选取 $\mathsf{pkCP}$ 中首个支持的算法对 $(\Sigma,\macAlg)$，生成密钥对 $(pk,sk)$ 和凭据标识符 $\mathsf{cid}$。认证器保管私钥 $sk$，将计数器置零，把初值 $\ctrC$ 写入注册响应 $\mrrsp$。
+\[
+ \mrrsp=\mathsf{H}(\idS)\parallel\idU\parallel\ctrC\parallel\mathsf{cid}\parallel pk\parallel\Sigma\parallel\macAlg\parallel UP\parallel UV .
+\]
+\textbf{登记公钥}\quad 客户端在 $\mrrsp$ 前加上 $\mrcl=\mathsf{tb}$，末尾附上参考特征密文 $C_{ws}$。服务器核对 $\mathsf{tb}$、站点哈希值、用户名、$UP$ 和 $UV$，检查 $\ctrC=0$、$(\Sigma,\macAlg)\in\mathsf{pkCP}$ 及公钥长度和编码。通过后，服务器为账户 $\mathsf{uid}$ 登记 $\mathsf{cid}$、$pk$ 和算法对，并令 $\ctrS\gets\ctrC$。
+
+\sub{用已登记的凭据登录}\label{authentication}
+\textbf{发出挑战}\quad 服务器用登记的公钥 $pk$ 封装会话密钥 $K$，以密文 $\phi$ 为挑战，保留 $K$ 和 $\phi$ 供核验响应。客户端核对挑战消息 $\mach$ 中的站点和标志，将 $\phi$ 和摘要 $h=\mathsf{H}(\mathsf{tb}\parallel\phi)$ 写入登录命令 $\macom$。随挑战发送的随机数 $n$ 用于特征验证。
+
+\textbf{生成登录响应}\quad 认证器核对站点，将计数器加一，把新值 $\ctrC$ 写入认证数据 $ad_{\mathcal T}$。认证器用私钥 $sk$ 解封装 $\phi$ 得到 $K'$，计算\hyperref[tab:tags]{登录验证符 $\sigma$}，生成凭据响应 $\marsp$。
+\[
+\begin{aligned}
+ ad_{\mathcal T} &= \mathsf{H}(\idS)\parallel\ctrC\parallel UP\parallel UV,\\
+ \sigma &= \macAlg.\mathsf{Mac}(K',ad_{\mathcal T}\parallel h)
+         = \mathsf{Trunc}_{256}\bigl(\textsf{HMAC-SHA-512}(K',ad_{\mathcal T}\parallel h)\bigr),\\
+ \marsp &= \mathsf{cid}\parallel ad_{\mathcal T}\parallel\sigma\parallel\mathsf{uid} .
+\end{aligned}
+\]
+\textbf{核验响应}\quad 客户端提交 $\macl\parallel\marsp\parallel C_{w's}$，其中 $\macl=\mathsf{tb}$。服务器核对 $\mathsf{tb}$、$\mathsf{cid}$、$\mathsf{uid}$、站点哈希值、$UP$ 和 $UV$，检查 $\ctrC>\ctrS$。服务器用 $\mathsf{tb}$ 和本轮保留的 $\phi$ 复算 $h$，用 $K$ 核验 $\sigma$。通过后令 $\ctrS\gets\ctrC$。登录还须通过特征验证。
 
 \par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.20}
-\tabletitle{regcycle}{从注册挑战到凭据生效}
-\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
-消息方向 & 消息 & 接收方的处理\\\midrule
-服务器 $\to$ 客户端 & 注册挑战 & 根据用户标识符、算法列表和验证要求构造命令，追加一次性公钥，再为完整命令计算认证标签。\\
-客户端 $\to$ 认证器 & 命令与标签 & 核验标签，确认用户在场。选定算法，按要求验证用户身份，创建凭据和盲化因子，暂存设备记录。\\
-认证器 $\to$ 客户端 & 设备响应 & 恢复盲化因子，盲化并加密参考特征。将挑战、$tb$、凭据响应和特征密文组装成完整响应。\\
-客户端 $\to$ 服务器 & 完整响应 & 核验通过后，将凭据标识符、公钥、算法组合和参考特征密文写入账户记录，返回注册结果。\\
-服务器 $\to$ 客户端 & 注册结果 & 注册成功后，将临时目录改名为 \code{credentials/}，显示 \mbox{\code{register OK}}。\\\bottomrule
-\end{tabularx}\par\endgroup\vspace{3pt}
-
-注册完成后，双方保存相同的凭据标识符，计数器初值均为零。记录的保存位置见第~\ref{storage}~节。
-
-\sub{程序重启后用原凭据登录}\label{flow}
-\textbf{恢复设备记录}\quad 客户端向认证器发送登录操作码 \code{LOGIN}。认证器从设备记录中读取 PIN 哈希值、凭据私钥、计数值和盲化因子。
-
-\textbf{绑定并申请挑战}\quad 客户端用本次输入的 PIN 发起绑定。发出密钥确认符后，客户端向服务器发送 \code{LOGIN} 和令牌绑定状态 $tb$，申请登录挑战。服务器恢复账户记录并生成挑战。
-
-\textbf{构造并授权命令}\quad 客户端收到挑战帧 \code{challenge} 后，调用 \code{client_command()} 构造含一次性公钥的命令 \code{cmd}，再调用 \code{auth()} 计算认证标签 $t$。认证器调用 \code{validate()} 核验标签并确认用户在场，通过后再调用 \code{device_reply()}。
-
-\textbf{提交登录响应}\quad \code{client_response()} 从 \code{answer} 恢复盲化因子，将盲化后的特征与 $n$ 一同加密。客户端将完整响应 \code{response} 提交给服务器。三方的调用顺序见\hyperref[view:login]{图~\ref*{fig:splitseq}}。
-\par\endgroup
-
-\clearpage\phantomsection\label{view:login}
-每列顶部的函数调用该列蓝色标出的接口。认证器核验确认符时，客户端即可申请挑战。
-\par\begingroup\centering
-\input{figures/login}
-\figtitle{splitseq}{双因子登录中的三方消息与接口调用}
+\renewcommand{\arraystretch}{1.16}
+\tabletitle{tags}{命令标签与登录验证符的生成和核验}
+\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}lllll@{}}\toprule
+认证值 & 生成方 & 核验方 & 计算范围 & 核验时机\\\midrule
+命令标签 $t_{bs}$ & 客户端 & 认证器 & 完整命令 $M$ & 确认用户在场前\\
+登录验证符 $\sigma$ & 认证器 & 服务器 & $ad_{\mathcal T}\parallel h$ & 核对凭据和计数值后\\\bottomrule
+\end{tabular*}\par\endgroup
 \endgroup
 
-\phantomsection\label{login:count}认证器在发送登录响应前将计数器加一并保存。服务器在凭据核验通过后更新账户中的计数值。此后若特征验证失败，服务器拒绝登录，但保留新的计数值。如果响应在传输中丢失，下次登录仍可使用原凭据，因为服务器核对计数值时只要求新值大于已保存的值。
+\newtopic{盲化因子的传递与特征比对}\label{features}
+注册时，认证器为凭据生成盲化因子 $s$，以后每次登录都沿用它。客户端用 $s$ 分别盲化参考特征 $w$ 和本次特征 $w'$。服务器解密后即可比对两份盲化特征（第~\ref{biocrypto}~节）。
+
+凭据认证、盲化因子传递和特征加密各用一对密钥。
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+\item \textbf{凭据公钥 $pk$}\quad 认证器在注册时生成，服务器用它生成登录挑战。
+\item \textbf{一次性公钥 $pk_{\mathsf{ot}}$}\quad 客户端每轮生成，认证器用它向客户端传递盲化因子。
+\item \textbf{站点公钥 $pk_{\mathcal S}$}\quad 服务器持有公钥加密方案的密钥对 $(pk_{\mathcal S},sk_{\mathcal S})$，其中 $pk_{\mathcal S}$ 作为客户端的初始输入。
+\end{itemize}
+\textbf{传递盲化因子}\quad 客户端将 $pk_{\mathsf{ot}}$ 追加到注册命令 $\mrcom$ 或登录命令 $\macom$ 末尾，再对完整命令计算标签 $t_{bs}$。认证器用 $pk_{\mathsf{ot}}$ 封装得到密钥 $K_{\mathsf{ot}}$ 和密文 $\phi_{\mathsf{ot}}$。注册和登录时，认证器分别构造以下附加消息。
+\[
+ \begin{aligned}
+  \text{注册}\quad \mathsf{rblind}_s&=s\oplus\mathsf{PRG}(K_{\mathsf{ot}}),&
+  \mrrsp'&=\phi_{\mathsf{ot}}\parallel\mathsf{rblind}_s,\\
+  \text{登录}\quad \mathsf{ablind}_s&=\mathsf{PRG}(K_{\mathsf{ot}})\oplus s,&
+  \marsp'&=\phi_{\mathsf{ot}}\parallel\mathsf{ablind}_s .
+ \end{aligned}
+\]
+认证器随凭据响应发回附加消息。客户端用 $sk_{\mathsf{ot}}$ 解封装 $\phi_{\mathsf{ot}}$ 得到 $K'_{\mathsf{ot}}$，将 $\mathsf{PRG}(K'_{\mathsf{ot}})$ 与 $\mathsf{rblind}_s$ 或 $\mathsf{ablind}_s$ 异或，恢复盲化因子。登录时恢复的 $s'$ 与注册时的 $s$ 相同。
+
+\textbf{提交特征密文}\quad 客户端用站点公钥 $pk_{\mathcal S}$ 加密盲化后的特征。登录时，客户端还要将服务器随挑战发来的随机数 $n$ 一同加密。为使服务器能核对密文所属的站点、账户和凭据，双方使用相同的关联数据
+\[
+ A=\mathsf{H}(\idS)\parallel\mathsf{uid}\parallel\mathsf{cid} .
+\]
+服务器根据登记的数据重建 $A$。表~\ref{tab:box} 给出客户端提交的完整响应。
+\par\begingroup\small\centering
+\renewcommand{\arraystretch}{1.28}
+\tabletitle{box}{注册和登录时提交的特征密文与完整响应}
+\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}llcl@{}}\toprule
+操作 & 加密前的内容 & 特征密文 & 提交给服务器的完整响应\\\midrule
+注册 & $w\oplus s$ & $C_{ws}$ & $\mrcl\parallel\mrrsp\parallel C_{ws}$\\
+登录 & $n\parallel (w'\oplus s')$ & $C_{w's}$ & $\macl\parallel\marsp\parallel C_{w's}$\\\bottomrule
+\end{tabular*}\par\endgroup
+
+\textbf{比对特征}\quad 注册时，服务器保存参考特征密文 $C_{ws}$，暂不解密。登录时，服务器解密 $C_{w's}$，核对其中的随机数是否与本轮发出的 $n$ 一致，再解密 $C_{ws}$，计算两份盲化特征的汉明距离。
+
+两次解密均成功、随机数匹配且汉明距离不超过 150 时，特征验证通过。服务器只在凭据和特征均通过验证时接受登录。特征样本的输入格式见第~\ref{encoding}~节。
+
+\flowref{credential} 中，橙色虚线框标出第二因子的计算，上标 $2$ 表示第二因子的消息。两个因子共用的字段只传一次，字段顺序见\hyperref[view:frames]{图~\ref*{fig:frames}}。
+\input{figures/factor}
+\clearpage\section{FIDO 三方组合认证协议}\label{ch:6}
+认证器每次启动时初始化，首次注册时设置 PIN（表~\ref{tab:regcycle}）。客户端在注册和每次登录时都与认证器重新绑定（Bind）。一次绑定只授权一条命令。
+
+\par\begingroup\small\centering
+\renewcommand{\arraystretch}{1.25}
+\tabletitle{regcycle}{不同运行方式下的认证器初始化与凭据来源}
+\begin{tabularx}{.99\linewidth}{@{}lccX@{}}\toprule
+运行方式 & 初始化（Reboot） & 设置 PIN（Setup） & 凭据来源\\\midrule
+首次注册 & 执行 & 执行 & 授权后创建新凭据\\
+重启后登录 & 执行 & 跳过 & 从设备记录恢复\\
+同一组进程内登录 & 跳过 & 跳过 & 沿用内存中的凭据\\\bottomrule
+\end{tabularx}\par\endgroup
+
+三方的入口函数都在 \code{app/main.c} 中。\code{client()} 选择注册或登录，调用 \code{client_round()} 发起交互。\hyperref[view:fido-register]{图~\ref*{fig:splitseq}} 的三列分别列出 \code{device()}、\code{client_round()} 和 \code{server()} 调用的协议接口。
+
+\sub{认证器初始化与首次注册}\label{commit}
+\textbf{初始化}\quad 认证器调用 \code{device_reboot()}，在本地生成 P-384 临时密钥对。
+
+\textbf{设置 PIN}\quad 收到 \code{REGISTER} 后，认证器发出临时公钥 $Q_{\mathsf T}$，开始 Setup。客户端从 ECDH 共享值派生两把密钥，分别用于加密 PIN 和计算认证标签，随后返回 $Q_{\mathsf C}$、$c_p$ 和 $t_p$。认证器核验 $t_p$ 后解密并检查 PIN，保存其哈希值（\flowref{ctap}）。
+
+\textbf{绑定与命令授权}\quad 客户端用刚设置的 PIN 发起绑定。发送密钥确认符后，客户端向服务器请求注册参数，构造注册命令，并在末尾追加一次性公钥。客户端为整条命令计算认证标签。认证器核验标签并确认用户在场后，才执行注册命令。
+
+\textbf{登记凭据}\quad 认证器创建凭据并生成盲化因子。客户端用该因子盲化参考特征，加密后连同凭据响应提交给服务器。核验通过后，服务器登记公钥和参考特征密文。
+
+\sub{程序重启后用原凭据登录}\label{flow}
+\textbf{恢复记录}\quad 再次启动程序时，认证器重新生成临时密钥对。收到 \code{LOGIN} 后，认证器跳过 Setup，从原账户目录读取 PIN 哈希值、凭据私钥、计数值和盲化因子。
+
+\textbf{绑定与挑战}\quad 客户端重新绑定，发出密钥确认符后向服务器发送 \code{LOGIN}。服务器恢复账户记录，用登记的公钥封装会话密钥，将密文 $\phi$ 作为登录挑战，同时发送随机数 $n$。
+
+\textbf{授权与验证}\quad 客户端将挑战写入登录命令并计算认证标签。认证器核验标签、确认用户在场后，用凭据私钥解封装 $\phi$ 并生成验证符 $\sigma$。客户端将 $n$ 和盲化后的本次特征一起加密，连同凭据响应提交给服务器。服务器核验凭据并比对特征，两项均通过才接受登录。登录过程见\hyperref[view:login]{图~\ref*{fig:splitseq} 的续页}。
+
+\clearpage\phantomsection\label{view:fido-register}
+\textbf{首次注册}\quad 客户端先向认证器发送 \code{REGISTER}，开始设置 PIN。发出密钥确认符后，客户端再向服务器发送 \code{REGISTER}，请求注册参数。
+\par\begingroup\centering
+\fidoregistrationflow\par
+\figtitle{splitseq}{\fidoflowtitle}
+\endgroup
+
+客户端收到注册成功的结果后，将临时目录改名为 \code{credentials/}。认证器和服务器保存相同的凭据标识符，计数器初值均为零（第~\ref{storage}~节）。
+
+\clearpage\phantomsection\label{view:login}
+\textbf{重启后登录}\quad 认证器和服务器收到 \code{LOGIN} 后各自读取记录。若在同一组进程中接着登录，两端沿用内存记录，客户端仍须与认证器重新绑定。
+\par\begingroup\centering
+\fidologinflow\par
+\continuedtitle{splitseq}{fido-register}{\fidoflowtitle}
+\endgroup
+
+\phantomsection\label{login:count}认证器在发送响应前保存递增后的计数值 $\ctrC$。服务器在凭据核验通过后更新 $\ctrS$。若随后特征验证失败，服务器拒绝登录，保留新计数值。若响应丢失，下次登录时只要 $\ctrC>\ctrS$，仍能通过计数检查。
 
 \addtocontents{toc}{\protect\columnbreak}
 \clearpage\section{数据结构与报文格式}\label{ch:7}
 \sub{凭据存储与恢复}\label{storage}
 \begingroup\setlength{\parskip}{5pt}
-注册成功后，即使三个进程全部退出，下次登录也可以复用原凭据。将原账户目录 \code{DIR} 传给程序即可。以第~\ref{buildenv}~节为例，账户目录是“源码”下的 \code{demo-data-dual/}，注册记录保存在其子目录 \code{credentials/} 中。
+重启后登录时，命令行参数 \code{DIR} 应指向注册时的账户目录。按第~\ref{buildenv}~节的命令注册后，传入 \code{demo-data-dual} 即可，程序会从其子目录 \code{credentials/} 读取记录。
 
-认证器用 \code{Device} 结构体保存设备记录，服务器用 \code{Account} 结构体保存账户记录。两份记录中保存的用户标识符 \code{uid} 和凭据标识符 \code{cid} 相同，供服务器在登录时核对。
+认证器用 \code{Device} 结构体保存设备记录，服务器用 \code{Account} 结构体保存账户记录。两份记录中的 \code{uid} 和 \code{cid} 分别标识同一账户和同一凭据。
 
 \par\begingroup\small\centering
 \setlength{\tabcolsep}{4.5pt}
@@ -391,15 +420,15 @@ $\mathrm{PRG}(K_o)$ 是与 $s$ 等长的伪随机串，$\oplus$ 表示逐位异�
 数据 & 认证器 \code{Device} & 服务器 \code{Account} & 再次登录时的用途\\\midrule
 标识符 & \code{uid}、\code{cid} & \code{uid}、\code{cid} & 确认响应所属的账户和凭据。\\
 凭据密钥 & 私钥 \code{sk} & 公钥 \code{pk} & 为本轮登录建立会话密钥。\\
-计数器 \code{count} & 上次生成的计数值 & 上次核验通过的值 & 检查响应中的计数值是否递增。\\
+计数器 \code{count} & 生成的计数值 $\ctrC$ & 核验通过的值 $\ctrS$ & 检查响应中的计数值是否递增。\\
 算法与模式 & \code{alg}、\code{dual} & \code{alg}、\code{dual} & 沿用注册时的算法和认证模式。\\
 本地授权 & PIN 哈希值 \code{pin_hash} & — & 认证器用哈希值参与本次绑定。\\
 特征比对 & 盲化因子 \code{mask} & 参考密文 \code{reference}\newline 站点私钥 \code{site_sk} & 客户端用原盲化因子处理本次特征，服务器解密后比对。\\\bottomrule
 \end{tabularx}\par\endgroup\vspace{4pt}
 
-首次注册时，客户端先在账户目录下创建临时子目录 \code{.roles-register/}。认证器和服务器将各自的记录加密后写入该目录。收到服务器返回的注册成功消息后，客户端将临时目录改名为 \code{credentials/}，再显示 \code{register OK}。
+注册期间，客户端在账户目录下创建临时子目录 \code{.roles-register/}。认证器和服务器将各自的记录加密后写入其中。服务器接受注册后，客户端将该目录改名为 \code{credentials/}。
 
-在“源码”目录下执行 \code{ls demo-data-dual/credentials/}，即可查看表~\ref{tab:store} 中的文件。每个 \code{.state} 文件保存一份加密记录，同名的 \code{.key} 文件保存解密所需的存储密钥。
+在“源码”目录下执行 \code{ls demo-data-dual/credentials/} 可查看表~\ref{tab:store} 中的文件。\code{.state} 文件保存加密记录，\code{.key} 文件保存对应的存储密钥。
 
 \par\begingroup\small\centering
 \setlength{\tabcolsep}{5pt}
@@ -410,53 +439,57 @@ $\mathrm{PRG}(K_o)$ 是与 $s$ 等长的伪随机串，$\oplus$ 表示逐位异�
 认证器 & \code{device.state}、\code{device.key} & 调用 \code{load_device()} 恢复 \code{Device}。\\
 服务器 & \code{account.state}、\code{account.key} & 调用 \code{snapshot()} 恢复 \code{Account}。\\
 客户端 & \code{site.pub} & 取得加密本次特征所需的站点公钥。\\
-客户端 & \code{feature.required}（可选） & 有此标记时，登录须提供特征文件。\\\bottomrule
+客户端 & \code{feature.required}（可选） & 用特征文件注册时创建。登录时须提供本次样本文件。\\\bottomrule
 \end{tabularx}\par\endgroup\vspace{4pt}
 
-再次登录时，客户端读取 PIN。若注册时使用了特征文件，登录时还需提供本次样本。两端沿用各自保存的计数值，更新规则见\hyperref[login:count]{第~\ref*{flow}~节}。
+备份时请复制整个 \code{credentials/} 目录，保留配套的 \code{.state} 和 \code{.key} 文件。
+
+两份记录中的计数值可能不同。例如，登录响应丢失时，只有认证器保存了新值。下次登录时，响应中的计数值大于服务器保存的值即可通过计数检查（\hyperref[login:count]{第~\ref*{flow}~节}）。
 \par\endgroup
 
 \newtopic{认证过程中的临时状态}\label{session}
-每次登录都要重新绑定并申请挑战。图~\ref{fig:state} 列出三方在等待下一条消息时需要保留的数据。
+服务器发出登录挑战后，要等待客户端提交完整响应。在此期间，客户端也在等待认证器返回设备响应。图~\ref{fig:state} 按角色列出各方等待消息时保留的数据。
 
 \textbf{客户端等待绑定应答}\quad \code{bind_start()} 将请求、PIN 哈希值和临时密钥对存入 \code{Pending} 结构体。客户端只发送请求。收到应答后，\code{bind_finish()} 计算密钥确认符和绑定密钥，随后清除 \code{Pending}。
 
-\textbf{认证器等待密钥确认}\quad \code{bind_device()} 生成应答和候选密钥。认证器发出应答，将请求、应答和候选密钥保存在三个局部变量中。\code{bind_confirm()} 用这三项数据核验确认符，随后清除候选密钥。
+\textbf{认证器等待密钥确认}\quad \code{bind_device()} 生成应答和候选密钥。认证器发出应答后，保留请求、应答和候选密钥，供 \code{bind_confirm()} 核验密钥确认符。核验结束后，函数清除候选密钥。
 
-\textbf{服务器等待登录响应}\quad \code{server_challenge()} 将挑战、令牌绑定状态、封装密文、会话密钥和特征验证用的随机数 $n$存入 \code{Session} 结构体，供 \code{server_verify()} 核验完整响应。
+\textbf{服务器等待登录响应}\quad \code{server_challenge()} 将令牌绑定状态 $\mathsf{tb}$、封装密文 $\phi$、会话密钥 $K$ 和随机数 $n$ 存入 \code{Session} 结构体，供 \code{server_verify()} 核验完整响应。
 
-\textbf{客户端等待设备响应}\quad \code{client_command()} 将挑战、令牌绑定状态、一次性私钥和随机数 $n$存入 \code{Client} 结构体。收到设备响应后，客户端将该结构体传给 \code{client_response()}，组装完整响应。
+\textbf{客户端等待设备响应}\quad \code{client_command()} 将 $\mathsf{tb}$、一次性私钥和随机数 $n$ 存入 \code{Client} 结构体。收到设备响应后，客户端将该结构体传给 \code{client_response()}，组装完整响应。
 
 \par\begingroup\centering
 \input{figures/state}
-\figtitle{state}{等待应答期间保留的本地状态与收发的消息}
+\figtitle{state}{三方等待消息时保留的本地状态}
 \endgroup
 
-客户端等待设备响应时，\code{Client} 和 \code{Session} 同时有效。客户端组装完响应后清除 \code{Client}，服务器核验完响应后清除 \code{Session}。
+服务器同时等待多个响应时，应为每个请求单独保留一份 \code{Session}。收到响应后，将对应请求的 \code{Session} 传给 \code{server_verify()}。
+
+客户端组装完响应后清除 \code{Client}，服务器核验完响应后清除 \code{Session}。
 
 \newtopic{三方通信与报文格式}\label{fields}
 \begingroup\setlength{\parskip}{4pt}
-登录时，设备响应 \code{answer} 包含凭据响应 $R_a$ 和传递盲化因子的字段 $D$。客户端借助 $D$ 恢复盲化因子，将盲化后的特征与随机数 $n$ 一同加密。发给服务器的完整响应 \code{response} 由挑战 $ch$、令牌绑定状态 $tb$、$R_a$ 和特征密文 $E_1$ 组成。
+登录时，设备响应 \code{answer} 包含凭据响应 $\marsp$ 和传递盲化因子的字段 $\marsp'$。客户端借助 $\marsp'$ 恢复盲化因子，将盲化后的特征与随机数 $n$ 一同加密。发给服务器的完整响应 \code{response} 依次包含客户端数据 $\macl=\mathsf{tb}$、凭据响应 $\marsp$ 和特征密文 $C_{w's}$。
 
 \par\begingroup\centering
 \input{figures/response}
 \figtitle{response}{双因子登录时客户端如何组装完整响应}
 \endgroup
 
-\phantomsection\label{view:frames}从服务器发出挑战到收到完整响应，三方依次发送图~\ref{fig:frames} 中的四帧消息。每帧对应一个 \code{Frame} 结构体。各行从左到右列出字段的发送顺序。$R_r$ 和 $R_a$ 分别表示注册和登录的凭据响应，$f$ 包含用户在场（UP）和用户验证（UV）两个标志。
+\phantomsection\label{view:frames}从服务器发出注册参数或登录挑战到收到完整响应，三方依次发送图~\ref{fig:frames} 中的四帧消息。程序用 \code{Frame} 结构体存放每帧正文及其长度。图中各行按发送顺序从左到右列出字段。$\mrrsp$ 和 $\marsp$ 分别是注册和登录的凭据响应。$UP$ 和 $UV$ 分别表示用户在场和用户验证。
 
 \par\begingroup\centering
 \input{figures/frames}
 \figtitle{frames}{双因子注册与登录的四帧正文布局}
 \endgroup
 
-\code{app/roles_io.h} 中的 \code{send_frame()} 先按大端序写入正文长度 \code{len}，再发送 \code{data} 中的正文。\code{read_frame()} 按相同顺序读取。客户端单独发送命令的认证标签 $t$，它不计入命令帧的正文长度。
+\code{app/roles_io.h} 中的 \code{send_frame()} 先按大端序写入正文长度 \code{len}，再发送 \code{data} 中的正文。\code{read_frame()} 按相同顺序读取。客户端在命令帧之后单独发送标签 $t_{bs}$，帧长不包含标签。
 
-客户端在绑定前向认证器发送操作码，申请挑战时再向服务器发送操作码和 $tb$。服务器另行返回验证结果。设置 PIN 和绑定时交换的消息长度固定，收发时省去帧头。
+客户端先向认证器发送操作码，绑定时发出确认符后再向服务器发送同一操作码。操作码、服务器的判定结果、设置 PIN 和绑定时的定长消息均无帧头。
 \par\endgroup
 
 \clearpage\section{协议 API 参考}\label{ch:8}
-\code{include/fido.h} 声明了注册和登录所用的接口。调用方分配缓冲区、收发消息并保存记录。传入收到的 \code{Frame} 前，先检查正文长度 \code{len} 是否超过 \code{data} 的容量，超出时丢弃该帧。返回类型为 \code{bool} 的接口以 \code{true} 表示成功。报文生成失败时丢弃输出。账户更新条件见第~\ref{verifyapi}~节。
+\code{include/fido.h} 声明了注册和登录所用的接口。调用方分配缓冲区、收发消息并保存记录。接收 \code{Frame} 时，若 \code{len} 超过 \code{data} 的容量，丢弃该帧。返回类型为 \code{bool} 的接口以 \code{true} 表示成功。生成报文失败时，丢弃输出。账户更新条件见第~\ref{verifyapi}~节。
 
 使用协议接口前，先调用 \code{sodium_init()}。若返回负值则终止初始化。成功后调用 \code{OQS_init()}，待全部操作结束后调用 \code{OQS_destroy()}。构建方法见第~\ref{integration}~节。
 
@@ -467,7 +500,7 @@ $\mathrm{PRG}(K_o)$ 是与 $s$ 等长的伪随机串，$\oplus$ 表示逐位异�
 \begin{apisig}
 EVP_PKEY *device_reboot(void);
 \end{apisig}
-在认证器本地生成 P-384 密钥对。成功时返回指向密钥对象的指针 \code{boot}，失败时返回 \code{NULL}。
+生成 P-384 密钥对。成功时返回密钥指针 \code{boot}，失败时返回 \code{NULL}。
 
 \apiitem{setupapi}{setup_offer}{认证器}{导出认证器的临时公钥}
 \begin{apisig}
@@ -489,7 +522,7 @@ bool setup_device(Device *d, EVP_PKEY *boot, const PinRecord *record);
 \end{apisig}
 调用前将设备记录清零，设置 \code{d->dual=true}。传入 \code{boot} 和客户端发来的 \code{record}。若公钥、认证标签、填充或 PIN 无效，函数返回 \code{false}。成功时将 PIN 哈希值写入 \code{d->pin_hash}。凭据由 \code{device_reply()} 在注册时创建。
 
-设置 PIN 成功或失败后，都要调用 \code{EVP_PKEY_free(boot)} 释放临时密钥。若启动后直接登录，恢复设备记录后即可释放。
+设置 PIN 结束后调用 \code{EVP_PKEY_free(boot)}，失败时也要释放。直接登录时，恢复设备记录后即可释放。
 
 \newtopic{绑定请求、应答与确认}\label{bindapi}
 每次注册或登录前，客户端都要与认证器重新绑定。\code{src/ctap.c} 中的四个接口依次处理绑定请求、应答和密钥确认。双方各自导出的绑定密钥 \code{bs} 只用于本轮的一条命令。
@@ -498,15 +531,15 @@ bool setup_device(Device *d, EVP_PKEY *boot, const PinRecord *record);
 \begin{apisig}
 bool bind_start(Pending *pending, const char *pin);
 \end{apisig}
-客户端为本轮绑定分配 \code{Pending} 结构体，并传入用户输入的 \code{pin}。若 PIN 格式不符合第~\ref{setupapi}~节的要求，函数返回 \code{false}。返回 \code{true} 表示请求已生成。
+客户端分配 \code{Pending} 结构体，并将用户输入的 PIN 传给 \code{bind_start()}。若 PIN 格式不符合第~\ref{setupapi}~节的要求，函数返回 \code{false}。
 
-客户端随即清除 PIN 明文，只将 \code{pending->request} 发给认证器。本地保留 \code{pending}，收到应答后传给 \code{bind_finish()}。
+函数返回后，客户端清除 PIN 明文。调用成功时，只发送 \code{pending->request}。客户端保留 \code{pending}，收到应答后将其传给 \code{bind_finish()}。
 
 \apiitem{bindapi}{bind_device}{认证器}{生成应答和候选密钥}
 \begin{apisig}
 bool bind_device(const Device *d, const Request *request, Reply *reply, byte k[32]);
 \end{apisig}
-认证器用 \code{d} 中的 PIN 哈希值处理客户端发来的绑定请求 \code{request}。若请求中的公钥系数编码无效，函数返回 \code{false}。
+认证器用 \code{d->pin_hash} 处理客户端发来的绑定请求 \code{request}。若请求中 $\bar v$ 的系数编码无效，函数返回 \code{false}。各字段见\flowref{ctap}。
 
 成功时，函数生成应答 \code{reply} 和候选密钥 \code{k}。认证器只回送 \code{reply}，在本地保留 \code{request}、\code{reply} 和 \code{k}，供 \code{bind_confirm()} 核验密钥确认符。
 
@@ -514,9 +547,9 @@ bool bind_device(const Device *d, const Request *request, Reply *reply, byte k[3
 \begin{apisig}
 void bind_finish(Pending *pending, const Reply *reply, byte confirm[32], byte bs[32]);
 \end{apisig}
-客户端传入本轮的 \code{pending} 和认证器发来的 \code{reply}。函数生成密钥确认符 \code{confirm} 和绑定密钥 \code{bs}，随后清除 \code{pending}。客户端发出 \code{confirm} 后即可向服务器申请挑战，并保留 \code{bs} 供 \code{auth()} 使用。
+客户端传入本轮的 \code{pending} 和认证器发来的 \code{reply}。函数生成密钥确认符 \code{confirm} 和绑定密钥 \code{bs}，随后清除 \code{pending}。客户端发出 \code{confirm} 后即可请求注册参数或登录挑战，并保留 \code{bs} 供 \code{auth()} 使用。
 
-若 TEMPO 应答标签不匹配，客户端改用随机候选密钥计算确认符。认证器核验确认符后决定是否接受绑定。\code{bind_finish()} 不返回验证结果。
+若 TEMPO 应答中的标签 $\tau$ 不匹配，客户端用随机候选密钥计算确认符。\code{bind_finish()} 不返回绑定结果。认证器收到确认符后，由 \code{bind_confirm()} 判定绑定是否成功。
 
 \apiitem{bindapi}{bind_confirm}{认证器}{核验密钥确认符并导出绑定密钥}
 \begin{apisig}
@@ -527,25 +560,25 @@ bool bind_confirm(byte k[32], const Request *request, const Reply *reply,
 
 若通信中断，双方应清除本轮绑定的临时状态，包括客户端的 \code{pending} 和认证器的 \code{k}。重试时从 \code{bind_start()} 开始。
 
-\newtopic{生成挑战与构造命令}\label{challengeapi}
-两个接口均在 \code{src/webauthn.c} 中。三方须使用相同的操作类型 \code{reg} 和认证模式 \code{dual}。
+\newtopic{注册参数、登录挑战与命令构造}\label{challengeapi}
+以下接口由 \code{src/webauthn.c} 实现。三方的操作类型 \code{reg} 和认证模式 \code{dual} 须一致。
 
-\apiitem{challengeapi}{server_challenge}{服务器}{生成挑战并保存本轮会话状态}
+\apiitem{challengeapi}{server_challenge}{服务器}{生成注册参数或登录挑战}
 \begin{apisig}
 bool server_challenge(Account *s, bool reg, bool uv, const byte tb[32],
                       Session *session, Frame *challenge);
 \end{apisig}
-注册前将 \code{Account} 结构体清零，设置 \code{s->dual=true}，填写凭据算法列表并生成站点密钥对。
+注册前将 \code{Account} 结构体清零，设置 \code{s->dual=true}，填写凭据算法列表并设置站点密钥对。
 
-\textbf{凭据算法}\quad 按第~\ref{kem}~节的优先顺序填写 \code{s->policy.pair}。将三项的 \code{kem} 依次设为 4、3、2，分别对应 ML-KEM-1024、ML-KEM-768 和 ML-KEM-512。\code{mac} 均设为 \code{HMAC512_256}。
+\textbf{凭据算法}\quad 按优先级填写 \code{s->policy.pair}。三项的 \code{kem} 依次为 4、3、2，对应 ML-KEM-1024、ML-KEM-768 和 ML-KEM-512。\code{mac} 均填 \code{HMAC512_256}（第~\ref{kem}~节）。
 
-\textbf{站点密钥}\quad 服务器调用 \code{src/internal/kem.h} 中声明的 \code{project_mlkem_1024_keypair()}，将公钥和私钥分别写入 \code{s->site_pk} 和 \code{s->site_sk}。返回 0 表示成功。客户端从 \code{site.pub} 读取公钥，用于加密特征。
+\textbf{站点密钥}\quad 示例中，服务器调用 \code{project_mlkem_1024_keypair()} 生成密钥对。该函数在 \code{src/internal/kem.h} 中声明，成功时将公钥写入 \code{s->site_pk}，将私钥写入 \code{s->site_sk}，并返回 0。客户端从 \code{site.pub} 读取公钥，传给 \code{client_response()}。
 
 登录时，服务器先恢复账户记录，沿用原站点密钥。函数用凭据公钥 \code{s->pk} 封装会话密钥。若凭据算法不受支持或封装失败，函数返回 \code{false}。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.25}
-\tabletitle{srvargs}{生成挑战时的输入和输出}
+\tabletitle{srvargs}{\code{server_challenge()} 的输入和输出}
 \begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
 参数 & 方向 & 调用约定\\\midrule
 \code{s} & 输入与输出 & 注册时写入用户标识符 \code{uid}，登录时读取凭据算法和公钥。\\
@@ -553,19 +586,19 @@ bool server_challenge(Account *s, bool reg, bool uv, const byte tb[32],
 \code{uv} & 输入 & 传 \code{true} 时，要求认证器调用 \code{verify_user()} 验证用户。\\
 \code{tb} & 输入 & 客户端和服务器共享的令牌绑定状态。\\
 \code{session} & 输出 & 服务器保留的会话状态，核验时原样传给 \code{server_verify()}。\\
-\code{challenge} & 输出 & 服务器发给客户端的挑战帧。\\\bottomrule
+\code{challenge} & 输出 & 注册时携带注册参数，登录时携带封装密文 $\phi$ 和随机数 $n$。\\\bottomrule
 \end{tabularx}\par\endgroup
 
-客户端申请挑战时发送 \code{tb}，并保留原值用于构造命令。挑战帧不含 \code{tb}。
+服务器保留传入的 \code{tb}，核验时与完整响应开头的 \code{tb} 比较。
 
-\apiitem{challengeapi}{client_command}{客户端}{根据挑战构造命令}
+\apiitem{challengeapi}{client_command}{客户端}{构造注册或登录命令}
 \begin{apisig}
 bool client_command(Client *c, bool reg, bool dual, const byte tb[32],
                     const Frame *challenge, Frame *cmd);
 \end{apisig}
-传入本轮的 \code{reg}、\code{tb} 和收到的 \code{challenge}，设置 \code{dual=true}。站点或标志不符、缺少固定字段、注册挑战含多余字段或一次性密钥对生成失败时，函数返回 \code{false}。登录时，客户端检查封装密文非空且长度不超过 \code{MAX_CT}。认证器在 \code{device_reply()} 中按凭据算法核对密文长度。
+传入本轮的 \code{reg}、\code{tb} 和收到的 \code{challenge}，设置 \code{dual=true}。站点或标志不符、缺少固定字段、注册帧含多余字段或一次性密钥对生成失败时，函数返回 \code{false}。登录时，客户端检查封装密文非空且长度不超过 \code{MAX_CT}。认证器再按凭据算法检查密文长度。
 
-将 \code{cmd} 传给 \code{auth()} 计算认证标签。\code{c} 保留挑战、\code{tb}、一次性私钥及登录时的随机数 $n$。收到设备响应后，将 \code{c} 传给 \code{client_response()}。
+将 \code{cmd} 传给 \code{auth()}。\code{c} 保留 \code{tb}、一次性私钥及注册时的 $\mathsf{uid}$ 或登录时的 $n$。收到设备响应后，将 \code{c} 传给 \code{client_response()}。
 
 \newtopic{命令授权、在场确认与设备响应}\label{authapi}
 \code{src/ctap.c} 中的 \code{auth()} 和 \code{validate()} 分别生成和核验命令认证标签。认证器确认用户在场后，才调用 \code{src/webauthn.c} 中的 \code{device_reply()} 执行命令。
@@ -583,7 +616,7 @@ void auth(byte bs[32], const Frame *command, byte tag[32]);
 bool validate(byte bs[32], const Frame *command,
               const byte tag[32], bool (*touch)(void));
 \end{apisig}
-认证器传入收到的命令帧、认证标签和 \code{bind_confirm()} 导出的 \code{bs}。函数复算标签并清除 \code{bs}，仅在标签匹配时调用 \code{touch()}。用户确认在场后返回 \code{true}。重试时须重新绑定。
+传入收到的命令帧、认证标签和 \code{bind_confirm()} 导出的 \code{bs}。函数复算标签并清除 \code{bs}。标签匹配后才调用 \code{touch()}。标签不匹配、未提供回调或用户未确认在场时均返回 \code{false}。重试须重新绑定。
 
 \apiitem{authapi}{device_reply}{认证器}{执行已获授权的命令}
 \begin{apisig}
@@ -592,19 +625,19 @@ bool device_reply(Device *d, bool reg, const Frame *cmd,
 \end{apisig}
 传入刚通过 \code{validate()} 核验的原命令帧和本轮的 \code{reg}。注册时，函数在 \code{d} 中创建凭据、生成盲化因子并将计数器置零。登录时，函数沿用凭据和盲化因子，将计数器加一。若站点不符或计数器已达 \code{UINT64_MAX}，函数返回 \code{false}。
 
-\textbf{成功时}\quad 认证器先保存设备记录，再发送 \code{answer}。注册时先暂存记录，待服务器接受注册后再启用。登录时立即保存新计数值，即使服务器拒绝登录也保留该值。
+\textbf{进程内重试}\quad 调用前先复制设备记录，将副本作为 \code{d} 传入。返回 \code{false} 时，丢弃 \code{answer} 和副本，保留原记录供重试。若直接传入原记录，失败后须撤销本次修改。
 
-\textbf{失败时}\quad 函数返回 \code{false} 时，\code{d} 中的计数器可能已经递增。应丢弃 \code{answer} 和本轮修改。若要在进程内重试，可传入设备记录的副本，成功后再保存。
+\textbf{保存记录}\quad 函数返回 \code{true} 时，先保存更新后的设备记录，再发送 \code{answer}。注册时先暂存记录，待服务器接受注册后再启用。登录时立即保存新计数值，即使服务器拒绝登录也保留该值。
 
-认证器通过两个回调分别确认用户在场（UP）和验证用户身份（UV），调用条件见表~\ref{tab:callbacks}。
+认证器通过两个回调分别确认用户在场（$UP$）和验证用户身份（$UV$），调用条件见表~\ref{tab:callbacks}。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.25}
 \tabletitle{callbacks}{用户在场确认与用户验证回调}
 \begin{tabularx}{.99\linewidth}{@{}lXX@{}}\toprule
 回调 & 调用时机 & 返回值与处理\\\midrule
-\code{touch()} & \code{validate()} 核验标签通过后调用。 & 必须提供。返回 \code{false} 时终止本轮操作。\\
-\code{verify_user()} & \code{device_reply()} 解析命令后，仅在 UV 为 1 时调用。 & UV 为 1 时，缺少该回调或返回 \code{false} 均会导致操作失败。\\\bottomrule
+\code{touch()} & \code{validate()} 核验标签通过后调用。 & 缺少回调或返回 \code{false} 时终止。\\
+\code{verify_user()} & \code{device_reply()} 解析命令后，仅在 $UV$ 为 1 时调用。 & $UV$ 为 1 时，缺少该回调或返回 \code{false} 均会导致操作失败。\\\bottomrule
 \end{tabularx}\par\endgroup
 
 \newtopic{提交响应与核验结果}\label{verifyapi}
@@ -615,11 +648,11 @@ bool device_reply(Device *d, bool reg, const Frame *cmd,
 bool client_response(Client *c, bool reg, const Frame *answer, const byte *site_pk,
                      const byte *feature, Frame *response);
 \end{apisig}
-传入 \code{client_command()} 保留的 \code{c}、本轮的 \code{reg} 和设备响应 \code{answer}。\code{site_pk} 指向站点的 \mbox{ML-KEM-1024} 公钥，\code{feature} 指向参考特征或本次登录特征（见第~\ref{encoding}~节）。
+传入 \code{client_command()} 保留的 \code{c}、本轮的 \code{reg} 和设备响应 \code{answer}。双因子模式须同时提供站点公钥 \code{site_pk} 和特征 \code{feature}。注册时提供参考特征，登录时提供本次样本（第~\ref{encoding}~节）。
 
-注册时，客户端检查凭据公钥非空且长度不超过 \code{MAX_PK}，服务器在 \code{server_verify()} 中按所选算法核对公钥长度和编码。登录时，客户端检查设备响应是否符合固定长度。长度不符、缺少站点公钥或特征加密失败时返回 \code{false}。
+注册时，客户端检查凭据公钥非空且长度不超过 \code{MAX_PK}，服务器按算法核对长度和编码。登录时，客户端检查设备响应的长度。长度不符、站点公钥与特征缺少其一或特征加密失败时，函数返回 \code{false}。
 
-函数在凭据响应前加上挑战和令牌绑定状态，在末尾追加盲化特征的密文。调用方在函数返回后清除 \code{c} 和特征缓冲区，仅在成功时发送完整响应 \code{response}。
+函数在凭据响应前加上令牌绑定状态 \code{tb}，在末尾追加盲化特征的密文。调用方在函数返回后清除 \code{c} 和特征缓冲区，仅在成功时发送完整响应 \code{response}。
 
 \apiitem{verifyapi}{server_verify}{服务器}{核验完整响应并更新账户}
 \begin{apisig}
@@ -628,7 +661,7 @@ bool server_verify(Account *s, bool reg, const Session *session,
 \end{apisig}
 传入账户 \code{s}、操作类型 \code{reg}、本轮的 \code{session} 和完整响应 \code{response}。\code{first_ok} 指向调用方分配的 \code{bool} 变量，记录凭据核验结果。
 
-\textbf{登录判定}\quad 服务器根据函数返回值决定是否接受登录。若凭据核验通过但特征验证失败，\code{*first_ok} 为 \code{true}，函数返回 \code{false}。
+\textbf{登录判定}\quad 以返回值决定能否登录，以 \code{*first_ok} 决定是否保存新计数值。凭据通过但特征不匹配时，服务器拒绝登录，仍须保存新计数值。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.20}
@@ -642,7 +675,7 @@ bool server_verify(Account *s, bool reg, const Session *session,
 登录 & \code{false} & \code{false} & 拒绝登录 & 保留原计数值\\\bottomrule
 \end{tabular*}\par\endgroup
 
-登录时，凭据核验一旦通过，函数便将新计数值写入 \code{s->count}。调用方按表中所列条件保存账户记录，清除 \code{session}，再将结果返回客户端。
+凭据核验通过后，函数已将新计数值写入 \code{s->count}。调用方按表中条件保存账户记录，清除 \code{session}，再通知客户端。
 
 \apiitem{verifyapi}{counter}{认证器、服务器}{读取计数值}
 \begin{apisig}
@@ -673,38 +706,40 @@ static inline void bio_set(uint8_t *p, size_t i, int bit);
 2 至 63 & 16 至 511 & \code{00000000} & \code{0x00}\\\bottomrule
 \end{tabular*}\par\endgroup
 
-表中的零字节也是样本的一部分。传给 \code{client_response()} 时须保留全部 64 字节，不能用 \code{strlen()} 计算长度，因为它遇到第一个零字节就会停止。文本形式的特征位须先转换为二进制并打包。
+样本中可以包含零字节。调用 \code{client_response()} 时须传入完整的 64 字节数组。若输入是由字符 0 和 1 组成的文本，先将字符转换为数值，再按表中位序打包。
 
 \apiitem{encoding}{bio_distance}{服务器}{计算两个样本的汉明距离}
 \begin{apisig}
 static inline unsigned bio_distance(const uint8_t *a, const uint8_t *b);
 \end{apisig}
-\code{a} 和 \code{b} 分别指向打包后的两个样本。函数返回对应位置上取值不同的位数，范围为 0 至 512。应用可用它核对测试样本。
+\code{a} 和 \code{b} 分别指向打包后的两个样本。函数返回对应位置上取值不同的位数，范围为 0 至 512。用第~\ref{inputs}~节的 \code{ref.bin} 分别与 \code{d150.bin} 和 \code{d151.bin} 比对，返回值应为 150 和 151。
 
 登录时，\code{server_verify()} 通过 \code{second_factor()} 调用本函数，比对解密后的两份盲化特征。汉明距离不超过 150 时通过距离检查。应用按表~\ref{tab:verifyargs} 处理登录结果。
 
 \clearpage\section{编译、运行与应用集成}\label{ch:9}
 \sub{编译与首次运行}\label{buildenv}
-请将交付包解压到绝对路径不含空格的目录，进入“源码”目录执行以下命令。macOS 和 Linux 均需 C11 编译器、Make、CMake 3.20 或更高版本、OpenSSL 3 开发文件及 \code{shasum}、\code{tar}、\code{ar}。首次执行 \code{make} 时，构建脚本会调用 CMake 编译 liboqs。
+在 macOS 或 Linux 上准备 C11 编译器、Make、CMake 3.20 或更高版本、OpenSSL 3 开发文件及 \code{shasum}、\code{tar}、\code{ar}。首次执行 \code{make} 时，构建脚本会调用 CMake 编译 liboqs。
 
-若 OpenSSL 3 不在默认路径，将 \code{OPENSSL_ROOT_DIR} 设为含 \code{include} 和 \code{lib} 的安装目录。通过 Homebrew 安装时可执行以下命令。
+将交付包解压到绝对路径不含空格的目录，进入“源码”目录。若 OpenSSL 3 安装在自定义路径，将 \code{OPENSSL_ROOT_DIR} 设为包含 \code{include} 和 \code{lib} 的安装目录。使用 Homebrew 时可用以下命令设置该变量。
 \begingroup\fvset{listparameters={\setlength{\topsep}{2pt}\setlength{\partopsep}{0pt}},baselinestretch=1}
 \begin{sig}
 export OPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
 \end{sig}
-\textbf{编译并注册}\quad 运行 \code{make} 生成 \code{build/fido-demo}，再为新账户创建仅当前用户可访问的目录。默认 PIN 为 \code{123456}，认证器自动确认用户在场。注册和登录使用的合成样本相差 128 位。
+\textbf{编译并注册}\quad 运行 \code{make} 编译程序，创建仅当前用户可访问的账户目录。存储密钥和加密记录在同一目录，能读取整个目录的人也能解密记录。请使用测试数据。
+
+默认情况下，客户端使用 PIN \code{123456}，认证器的 \code{touch()} 回调直接返回成功。设置 \code{FIDO_TOUCH=ask} 后，认证器等待用户按回车确认在场（第~\ref{inputs}~节）。注册和登录使用的合成样本相差 128 位。
 \begin{sig}
 make
 mkdir -m 700 demo-data-dual
 ./build/fido-demo register dual demo-data-dual
 \end{sig}
-注册成功后，客户端显示 \code{register OK}，认证器和服务器的计数值均为 0。随后三个进程退出。
+客户端显示 \code{register OK} 时，认证器和服务器的计数值均为 0。随后三个进程退出。
 
 \textbf{查看注册记录}\quad 程序将已注册的凭据保存在账户目录的 \code{credentials/} 子目录中。执行以下命令查看文件，文件用途见表~\ref{tab:store}。
 \begin{sig}
 ls demo-data-dual/credentials/
 \end{sig}
-客户端用 \code{site.pub} 中的站点公钥加密特征。存储密钥与加密记录在同一目录下，能读取整个目录的人也能解密记录。请使用测试数据，备份时保留整个 \code{credentials/} 目录。
+客户端用 \code{site.pub} 中的站点公钥加密特征。
 
 \textbf{重启后登录}\quad 每次执行 \code{login}，程序都会重新启动三个进程。沿用注册时的账户目录 \code{demo-data-dual}，连续登录两次。
 \begin{sig}
@@ -734,7 +769,7 @@ FIDO_TOUCH=ask FIDO_UV=1 "$app" login dual "$D" \
     --ask-pin --feature "$F/d150.bin"
 \end{sig}
 
-看到 \code{Set PIN:} 时设置 PIN。登录时输入相同的 PIN 并按回车，等认证器显示 \code{press Enter to confirm} 后再按一次回车。
+注册时，看到 \code{Set PIN:} 后输入 PIN 并按回车。登录时，看到 \code{PIN:} 后输入相同的 PIN，按回车提交。等认证器显示 \code{press Enter to confirm} 后，再按一次回车确认在场。
 
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.32}
@@ -742,13 +777,13 @@ FIDO_TOUCH=ask FIDO_UV=1 "$app" login dual "$D" \
 \begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
 终端输出 & 含义或操作\\\midrule
 \code{PIN:} & 输入 PIN。交互式终端不会显示输入的内容。\\
-\code{touch (Validate)} & 认证器已核验命令的认证标签。按回车确认用户在场。\\
-\code{UV (simulated)} & 认证器调用 \code{verify_user()} 模拟用户验证，自动返回成功。\\
+\code{touch (Validate)} & 命令标签已通过核验。若随后提示 \code{press Enter to confirm}，按回车确认在场。\\
+\code{UV (simulated)} & 认证器调用 \code{verify_user()} 模拟用户验证，固定返回成功。\\
 \code{ML-KEM-1024 accepted=1} & 服务器沿用注册时选定的算法，凭据和特征均验证通过。\\
 \code{login OK} & 客户端收到服务器的登录成功通知。\\\bottomrule
 \end{tabularx}\par\endgroup
 
-\textbf{PIN 输入规则}\quad PIN 至少含 4 个 Unicode 码点，按 UTF-8 编码后至多 63 字节，不能含空字节。省略 \code{--ask-pin} 时程序使用 \code{123456}。若注册时设置了其他 PIN，每次登录都要指定 \code{--ask-pin}。
+\textbf{PIN 输入规则}\quad PIN 至少含 4 个 Unicode 码点，按 UTF-8 编码后至多 63 字节，不能含空字节。省略 \code{--ask-pin} 时程序使用 \code{123456}。注册时若自选了其他 PIN，登录时须再次指定 \code{--ask-pin}。
 
 \textbf{核对阈值}\quad \code{d150.bin} 与参考特征的汉明距离为 150，恰好通过比对。保持账户和 PIN 不变，换用汉明距离为 151 的 \code{d151.bin}。服务器应输出 \code{accepted=0}，客户端提示 \code{server rejected} 并以状态 1 退出。
 \begin{sig}
@@ -757,20 +792,20 @@ FIDO_TOUCH=ask FIDO_UV=1 "$app" login dual "$D" \
 \textbf{使用外部样本}\quad \code{--feature FILE} 指定的样本必须是 64 字节的普通二进制文件。相对路径以客户端启动时的工作目录为准，样本文件不能是符号链接。注册时若指定了文件，每次登录也要提供样本。位序见第~\ref{encoding}~节。
 
 \newtopic{在三个终端分别运行各角色}\label{ipcdemo}
-在一个终端运行时，\code{main()} 调用 \code{launch()} 启动认证器和服务器两个子进程，父进程运行客户端。要分别查看三方的输出，可在同一台计算机上打开三个终端，都进入“源码”目录，使用相同的账户目录 \code{./demo-dual} 和认证模式 \code{dual}。
+单终端运行时，\code{launch()} 启动认证器和服务器，父进程运行客户端。要分别查看三方的输出，可在本机打开三个终端，都进入“源码”目录。按以下顺序启动三个进程，各进程使用同一账户目录 \code{./demo-dual} 和认证模式 \code{dual}。
 
-\textbf{终端一（服务器）}\quad 首次注册前创建账户目录。启动服务器，看到 \code{server ready} 后，转到终端二。
+\textbf{终端一（服务器）}\quad 首次注册前创建账户目录，再启动服务器。看到 \code{server ready} 后转到终端二。
 \begin{sig}
 mkdir -m 700 ./demo-dual
 ./build/fido-demo server ./demo-dual dual
 \end{sig}
 
-\textbf{终端二（认证器）}\quad 认证器进程启动后显示 \code{device ready}。设置 \code{FIDO_TOUCH=ask} 时，认证器先核验命令的认证标签，再等待用户按回车。
+\textbf{终端二（认证器）}\quad 启动认证器，等到显示 \code{device ready}。本次启用手动确认，稍后需回到这个终端按回车。
 \begin{sig}
 FIDO_TOUCH=ask ./build/fido-demo device ./demo-dual dual
 \end{sig}
 
-\textbf{终端三（客户端）}\quad 前两个终端均显示 \code{ready} 后，在终端三执行注册命令并设置 PIN。切回终端二，按提示回车确认用户在场。注册成功后，客户端显示 \code{register OK}，三个进程随即退出。
+\textbf{终端三（客户端）}\quad 执行注册命令并设置 PIN。回到终端二，按提示确认在场。注册成功后，客户端显示 \code{register OK}，三个进程随即退出。
 \begin{sig}
 app=./build/fido-demo
 F=examples/features
@@ -782,13 +817,13 @@ F=examples/features
 ./build/fido-demo client ./demo-dual dual login \
     --ask-pin --feature examples/features/d150.bin
 \end{sig}
-首次登录成功后，终端一的输出含 \code{accepted=1}，终端二显示 \code{device counter=1}，终端三显示 \code{login OK}。若登录失败，先检查最早报错的终端，排查方法见第~\ref{faults}~节。
+首次登录成功后，终端一显示 \code{accepted=1}，终端二显示 \code{device counter=1}，终端三显示 \code{login OK}。若登录失败，先查看最早报错的终端（第~\ref{faults}~节）。
 
 \textbf{省略操作名}\quad 若 \code{client} 命令省略 \code{register} 和 \code{login}，客户端在新目录中先注册再登录，在已有凭据的目录中只登录。连续注册和登录时，若指定了 \code{--feature}，客户端两次都从同一路径读取样本。若要使用不同的文件，按上例分两次运行。
 \newtopic{接入已有应用}\label{integration}
-已有应用可直接调用 \code{include/fido.h} 声明的协议接口，沿用示例程序的调用顺序，自行处理用户输入、收发消息和保存记录。
+应用通过 \code{include/fido.h} 声明的接口完成注册和登录，自行处理用户输入、消息收发和记录保存。\hyperref[view:fido-register]{图~\ref*{fig:splitseq}} 和\hyperref[view:login]{续页}分别给出首次注册和重启后登录的调用顺序。
 
-\textbf{构建与初始化}\quad 将 \code{CMakeLists.txt} 中 \code{fido-demo} 目标的 \code{app/main.c} 替换为应用入口文件，沿用原有编译选项和链接顺序。表~\ref{tab:integration} 列出了所需的模块和依赖。
+\textbf{构建与初始化}\quad 将 \code{CMakeLists.txt} 中 \code{fido-demo} 目标的 \code{app/main.c} 替换为应用入口文件，沿用原有编译选项和链接顺序。
 
 \begingroup\small\centering
 \renewcommand{\arraystretch}{1.25}
@@ -800,27 +835,27 @@ F=examples/features
 生成与链接 & 保留 \code{vendor} 构建依赖，依次链接 ML-KEM、liboqs、libsodium、OpenSSL Crypto、线程库和数学库。\\\bottomrule
 \end{tabularx}\par\endgroup
 
-先调用 \code{sodium_init()}。返回负值时停止初始化，否则继续调用 \code{OQS_init()}。全部操作结束后调用 \code{OQS_destroy()}。
-
-\textbf{接入各角色}\quad 表~\ref{tab:apphooks} 列出三方需要实现的操作及 \code{app/main.c} 中的参考函数。注册时的消息顺序见第~\ref{commit}~节，登录时见\hyperref[view:login]{图~\ref*{fig:splitseq}}。单击图中的蓝色函数名可查阅接口说明。
+调用协议接口前，按第~\ref{ch:8}~章开头的顺序初始化 libsodium 和 liboqs。
 
 \begingroup\small\centering
 \renewcommand{\arraystretch}{1.32}
-\tabletitle{apphooks}{应用在各角色中承担的工作}
+\tabletitle{apphooks}{三方的接入任务及 \code{app/main.c} 中的参考函数}
 \begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
 角色 & 参考函数 & 应用负责的工作\\\midrule
-客户端 & \code{client_round()} & 读取 PIN 和本轮特征，获取站点公钥。保留 \code{Client} 中的临时状态，组装完整响应后清除。\\
+客户端 & \code{client_round()} & 以站点公钥为初始输入，读取 PIN 和本轮特征。保留 \code{Client} 中的临时状态，组装完整响应后清除。\\
 认证器 & \code{device()} & 登录时恢复凭据。用 \code{touch()} 确认用户在场，按需调用 \code{verify_user()} 验证用户。发送响应前保存设备记录。\\
-服务器 & \code{server()} & 注册时提供算法列表，生成站点密钥对，只向客户端提供公钥。登录时恢复账户记录。保留 \code{Session} 至验证结束，按表~\ref{tab:verifyargs} 更新账户记录。\\\bottomrule
+服务器 & \code{server()} & 持有站点密钥对。注册时提供算法列表，登录时恢复账户记录。保留 \code{Session} 至验证结束，按表~\ref{tab:verifyargs} 更新账户记录。\\\bottomrule
 \end{tabularx}\par\endgroup
 
 \textbf{保存记录}\quad 示例将设备记录和账户记录保存在同一目录。分开部署时，由认证器保管 \code{Device}，服务器将 \code{Account} 写入账户数据库。客户端无须读取这两份记录。
 
-\textbf{替换通信方式}\quad 示例用随机值模拟令牌绑定状态 \code{tb}。接入应用时，客户端和服务器应从同一连接取得一致的 \code{tb}。若采用异步通信，将第~\ref{session}~节所述的临时状态与请求关联，收到响应后取回对应状态。
+\textbf{提供令牌绑定状态}\quad 示例用随机值模拟 \code{tb}。单终端运行时，\code{launch()} 在启动服务器前生成该值，客户端和服务器各持一份。分终端运行时，服务器进程将该值写入临时文件 \code{.roles-server-wait/tb}，客户端在连接管道前读取。管道接通后，服务器进程删除文件。
+
+接入应用时，服务器将安全信道提供的 \code{tb} 传给 \code{server_challenge()}，客户端将同一份 \code{tb} 传给 \code{client_command()}。
 
 \clearpage\section{功能测试与故障排查}\label{ch:10}
 \sub{自动测试与通过条件}\label{acceptance}
-在交付包根目录运行 \code{sh 验收.sh}，或进入“源码”目录运行 \code{make test}。两条命令都通过 \code{examples/relogin.sh} 在临时账户下测试两种模式。特征比对和错误 PIN 测试使用双因子模式。
+在交付包根目录运行 \code{sh 验收.sh}，或在“源码”目录运行 \code{make test}。两条命令都会调用 \code{examples/relogin.sh}，用临时账户测试两种模式。
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.31}
 \tabletitle{cases}{自动测试项目与通过条件}
@@ -831,14 +866,14 @@ F=examples/features
 错误 PIN & 用 \code{d150.bin} 和错误的 PIN 登录，输出含 \mbox{\code{Bind confirmation failed}}。认证器不调用 \code{touch()}。\\\bottomrule
 \end{tabularx}\par\endgroup
 
-脚本根据退出状态和终端输出核对上述结果。全部通过后显示以下信息。
+双因子测试通过后，脚本的最后一行输出为
 \begin{sig}
 distance 151 and wrong PIN rejected
 \end{sig}
-脚本随后清理临时账户。退出状态为 0 表示全部测试通过。
+\code{rejected} 表示与参考特征相差 151 位的样本和错误 PIN 均按预期被拒绝。脚本清理临时账户并以状态 0 退出时，验收通过。
 
 \sub{注册或登录中断后的处理}\label{recovery}
-在“源码”目录逐行执行以下命令。首次注册时，将标准输入重定向到 \code{/dev/null}，模拟用户未按回车确认在场。随后在原目录重新注册并登录。
+以下命令在临时账户目录中模拟注册中断。首次注册时，将标准输入重定向到 \code{/dev/null}，使认证器收不到回车确认。在“源码”目录逐行执行。
 \begin{sig}
 app=./build/fido-demo
 D=$(mktemp -d)
@@ -851,38 +886,38 @@ test ! -d "$D/credentials" && echo "not registered"
 
 \textbf{注册中断}\quad 首次注册命令的退出状态应为 1，目录检查应显示 \code{not registered}。此时可在原目录重新注册。若已有完整的注册记录，直接用 \code{login} 登录。
 
-\textbf{登录中断}\quad 用原账户目录再次登录。客户端与认证器重新绑定，服务器发出新挑战。即使上次响应未送达，认证器仍将已保存的计数值加一。服务器按\hyperref[login:count]{第~\ref*{flow}~节}的规则检查新值。
+\textbf{登录中断}\quad 用原账户目录重新登录。客户端和认证器重新绑定，服务器发出新挑战。若上次响应丢失，认证器仍从已保存的计数值继续递增（\hyperref[login:count]{第~\ref*{flow}~节}）。
 
 \newtopic{按错误提示定位问题}\label{faults}
-分终端运行时，若客户端提示 \code{server rejected}，说明服务器已返回拒绝结果，另两端正常退出。若提示连接中断，请先检查最早报错的终端。
+分终端运行时，以客户端的结果为准。客户端显示 \code{server rejected} 时，即使认证器和服务器正常退出，注册或登录也已失败。
 \par\begingroup\small\centering
 \renewcommand{\arraystretch}{1.23}
 \tabletitle{faults}{按程序提示排查构建、注册和登录问题}
 \begin{tabularx}{.99\linewidth}{@{}>{\raggedright\arraybackslash}p{6.05cm}X@{}}\toprule
 提示或现象 & 检查与处理\\\midrule
-找不到 \code{cmake} & 在当前终端运行 \code{cmake --version}。首次执行 \code{make} 也需要 CMake。\\
+找不到 \code{cmake} & 首次构建需要 CMake。运行 \code{cmake --version} 检查。\\
 找不到 OpenSSL 头文件 & 检查 OpenSSL 3 开发文件是否已安装，核对 \code{OPENSSL_ROOT_DIR}，见第~\ref{buildenv}~节。\\
 \code{use a private directory} & 检查账户目录是否存在、是否归当前用户所有。组和其他用户应无访问权限，见第~\ref{buildenv}~节。\\
 \code{directory busy} & 等使用该账户目录的客户端退出后重试。\\
 \code{start device and server first} & 确认三方使用同一账户目录。等认证器和服务器都显示 \code{ready} 后，再启动客户端。\\
 \code{role already waiting} & 该角色已在等待客户端连接，回到原终端继续操作。\\
 \code{already registered} & 用 \code{login} 登录已有账户。若要注册新账户，请另建目录。\\
-\code{register first} & 检查 \code{DIR/credentials/} 中的注册记录。命令行应传入其上级目录 \code{DIR}。\\
+\code{register first} & 检查 \code{DIR/credentials/} 中的记录。命令行传入 \code{DIR}。\\
 \code{device mode} 或 \code{account mode} & 三方均须使用注册时的模式（\code{single} 或 \code{dual}）。\\
-\code{PIN must contain} & PIN 至少含 4 个 Unicode 码点，按 UTF-8 编码后至多 63 字节。\\
+\code{PIN must contain} & 检查 PIN 是否为有效的 UTF-8 文本，至少含 4 个 Unicode 码点，编码后至多 63 字节。\\
 \code{requires --feature FILE} & 用 \code{--feature} 指定本次登录的样本文件。\\
 \code{64-byte binary file} & 核对路径和读权限。样本须为 64 字节的普通文件，不能是符号链接。\\
 \code{Bind confirmation failed} & 核对 PIN。若注册时自选了 PIN，登录时加上 \code{--ask-pin}。\\
 \code{press Enter to confirm} & 在认证器所在终端按回车，确认用户在场。\\
-\code{fido-demo: Validate} & 有确认提示时检查是否按了回车。否则检查命令、认证标签和本轮绑定密钥。\\
-\code{server rejected} & 注册时核对公钥和算法。登录时若服务器计数值未变，检查凭据响应。若已递增，核对特征密文、用于特征验证的随机数和汉明距离。\\
-\resizebox{\linewidth}{!}{\code{missing or incompatible record}} & 按表~\ref{tab:store} 检查文件是否齐全、可读，长度是否符合当前格式。\\
+\code{fido-demo: Validate} & 启用 \code{FIDO_TOUCH=ask} 时，在认证器终端按提示回车。调试时检查 \code{auth()} 和 \code{validate()} 处理的命令正文是否一致，标签是否来自本轮绑定，是否传入了 \code{touch} 回调。\\
+\code{server rejected} & 注册时核对公钥和算法。登录时，服务器计数值未变则查凭据响应，已递增则查特征密文、随机数和汉明距离。\\
+\resizebox{\linewidth}{!}{\code{missing or incompatible record}} & 按表~\ref{tab:store} 核对文件，确认都是可读的普通文件，未使用符号链接。恢复备份后，检查记录是否完整、格式是否兼容。\\
 \code{load record} & 记录解密失败。检查同名的 \code{.state} 和 \code{.key} 是否配套，文件是否完整。\\\bottomrule
 \end{tabularx}\par\endgroup
 \clearpage\appendix
 \addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
 \section{命令行参数、环境变量与退出状态}\label{auxiliary}
-\textbf{命令格式}\quad 在“源码”目录运行 \code{./build/fido-demo --help} 查看用法。单终端运行时先写模式再写目录，分终端运行时顺序相反。方括号表示可选项，竖线分隔可选值。
+\textbf{命令格式}\quad 在“源码”目录执行 \code{./build/fido-demo --help} 查看用法。单终端命令先写模式再写目录，分终端命令先写目录再写模式。方括号表示可选项，竖线分隔可选值。
 \begin{sig}
 fido-demo register|login single|dual DIR [options]
 fido-demo server|device DIR [single|dual]
@@ -906,7 +941,7 @@ fido-demo client DIR [single|dual [register|login]] [options]
 \tabletitle{env}{各进程读取的环境变量}
 \begin{tabularx}{.99\linewidth}{@{}lllX@{}}\toprule
 变量 & 读取方 & 可用值 & 作用\\\midrule
-\code{FIDO_UV} & 服务器 & \code{1} & 请求用户验证。示例中的验证函数总是返回成功。\\
+\code{FIDO_UV} & 服务器 & \code{1} & 要求认证器执行用户验证。示例回调固定返回成功。\\
 \code{FIDO_TOUCH} & 认证器 & \code{ask} & 认证标签匹配后等待用户按回车确认在场。\\\bottomrule
 \end{tabularx}\par\endgroup
 

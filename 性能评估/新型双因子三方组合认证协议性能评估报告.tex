@@ -53,371 +53,390 @@
 {\large\bfseries 目录}\par
 \manualcontents
 
-\clearpage\section{评估概述}\label{sec:intro}
+\clearpage\section{认证阶段的计算时间}\label{sec:intro}
 
-本报告评估由 CTAP 和双因子 WebAuthn~2（\mbox{2FA-WebAuthn}）组成的三方组合认证协议。第一因子是认证器持有的凭据私钥，第二因子是用户的生物特征。实验以单因子认证为基准，比较引入第二因子前后的时延、通信开销和存储空间。
+采用默认参数 ML-KEM-1024 时，一次双因子认证的平均计算时间为 \textbf{0.39839~ms}。服务器在 \mbox{2FA-WebAuthn} 中核验凭据并比对特征。两项检验都通过，登录才成功。
 
-客户端、认证器和服务器在本机分进程运行。认证器自动完成用户在场确认（UP）。服务器比对生物特征，不要求认证器执行本地用户验证（UV）。
+\sub{三档凭据参数的比较}
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.15}
-\tabletitle{overview}{本机首次注册与重启后登录的测量结果（\mbox{ML-KEM-1024}）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrr@{}}\toprule
-操作 & 时延中位数（毫秒） & 第 95 百分位（毫秒） & 通信开销（字节）\\\midrule
-首次注册 & 7.224 & 7.722 & 11,142\\
-重启后登录 & 4.629 & 5.128 & 10,934\\
-\bottomrule\end{tabularx}\par\endgroup
+每组用同一份凭据连续认证 1,000 次，\tid{main}~列出各方的算术平均用时和三方合计。示例程序优先选择 ML-KEM-1024。测量另外两组时，实验程序将相应参数移到候选列表首位。
 
-双因子登录时延中位数比单因子高 8.8\%，每次登录多传输 4,936 字节。另用五个人脸数据集测试，1,642 人中有 1,560 人首次登录成功，通过率为 95.01\%。
+\begingroup\centering
+\tabletitle{main}{一次认证中各方的平均计算时间（ms）}
+\fontsize{11.3}{15.71}\selectfont\renewcommand{\arraystretch}{1.42}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+凭据参数 & 认证器 $T$ & 客户端 $C$ & 服务器 $S$ & 三方合计 \\
+\midrule
+ML-KEM-512 & 0.07338 & 0.14762 & 0.12954 & 0.35055 \\
+ML-KEM-768 & 0.08420 & 0.14466 & 0.14206 & 0.37092 \\
+ML-KEM-1024 & 0.09929 & 0.14363 & 0.15547 & 0.39839 \\
+\bottomrule\end{tabular*}\par\endgroup
 
-\section{实验环境与方法}\label{sec:method}
-\sub{运行环境与协议参数}
+以 ML-KEM-1024 为例，单因子认证用时 0.10442~ms。加入特征验证后，每次认证平均多用 0.29396~ms，其中客户端和服务器合计占增量的 84.6\%。
 
-三方通过本地套接字通信。注册时，服务器按 1024、768、512 的优先顺序列出 ML-KEM 参数集，认证器选择支持的第一项。三进程实验均选用 \mbox{ML-KEM-1024}。
+\sub{一次认证的五项操作}
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.09}
-\tabletitle{env}{测试平台与协议配置}
-\begin{tabularx}{.99\linewidth}{@{}lX@{}}\toprule
-项目 & 配置\\\midrule
-运行平台 & Apple M3 Pro，18 GiB 内存，macOS 14.4.1（arm64）\\
-编译与计时 & Apple Clang 15.0.0（C11，\code{-O2}），Python 3.12.14\\
-密码库 & OpenSSL 3.4.0、libsodium 1.0.19 和基于 liboqs 的 ML-KEM 实现\\
-CTAP & 个人识别码（PIN）配置用 P-384 ECDH，绑定用 \mbox{TEMPO A1-768} 和密钥确认\\
-凭据验证 & 用 ML-KEM 封装密钥，取 HMAC-SHA-512 输出的前 256 位作为验证符 $\sigma$\\
-生物特征比对 & 特征长度为 512 位，汉明距离阈值为 150 位。计时所用合成特征相差 128 位\\
-\bottomrule\end{tabularx}\par\endgroup
+\fid{phases}~按执行顺序列出五项操作。客户端用时包括构造命令和组装响应，服务器用时包括生成挑战和核验响应。认证器的用时为生成设备响应所需的时间。
 
-\sub{计时方法与统计指标}
-端到端时延从程序启动计至退出，包括进程创建与回收、本地通信和文件读写。实验统计中位数和第 95 百分位（P95）。计时不含图像采集和特征提取。
+\begingroup\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[guide] (0.0000,0.32) -- (0.0000,-3.34);
+\node[font=\footnotesize,text=manualink] at (0.0000,-3.6000) {0.00};
+\draw[guide] (1.5367,0.32) -- (1.5367,-3.34);
+\node[font=\footnotesize,text=manualink] at (1.5367,-3.6000) {0.02};
+\draw[guide] (3.0733,0.32) -- (3.0733,-3.34);
+\node[font=\footnotesize,text=manualink] at (3.0733,-3.6000) {0.04};
+\draw[guide] (4.6100,0.32) -- (4.6100,-3.34);
+\node[font=\footnotesize,text=manualink] at (4.6100,-3.6000) {0.06};
+\draw[guide] (6.1467,0.32) -- (6.1467,-3.34);
+\node[font=\footnotesize,text=manualink] at (6.1467,-3.6000) {0.08};
+\draw[guide] (7.6833,0.32) -- (7.6833,-3.34);
+\node[font=\footnotesize,text=manualink] at (7.6833,-3.6000) {0.10};
+\draw[guide] (9.2200,0.32) -- (9.2200,-3.34);
+\node[font=\footnotesize,text=manualink] at (9.2200,-3.6000) {0.12};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-0.0000) {服务器生成挑战};
+\fill[protocol] (0,-0.175) rectangle ({0.046751914/0.120000*9.22},0.175);
+\node[anchor=east,inner sep=0pt] at (11.3600,-0.0000) {0.04675};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-0.7500) {客户端构造命令};
+\fill[protocol] (0,-0.925) rectangle ({0.042762209/0.120000*9.22},-0.575);
+\node[anchor=east,inner sep=0pt] at (11.3600,-0.7500) {0.04276};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-1.5000) {认证器生成响应};
+\fill[protocol] (0,-1.675) rectangle ({0.099287627/0.120000*9.22},-1.325);
+\node[anchor=east,inner sep=0pt] at (11.3600,-1.5000) {0.09929};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-2.2500) {客户端组装响应};
+\fill[protocol] (0,-2.425) rectangle ({0.100863609/0.120000*9.22},-2.075);
+\node[anchor=east,inner sep=0pt] at (11.3600,-2.2500) {0.10086};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-3.0000) {服务器核验响应};
+\fill[protocol] (0,-3.175) rectangle ({0.108721454/0.120000*9.22},-2.825);
+\node[anchor=east,inner sep=0pt] at (11.3600,-3.0000) {0.10872};
+\end{tikzpicture}\par\nobreak\vspace{-3pt}
+\figtitle{phases}{ML-KEM-1024 下五项操作的平均计算时间（ms）}\endgroup
 
-另在单个进程中依次调用三方接口，测量各阶段的运行时间（RT）并取平均值。
+客户端恢复注册时使用的盲化因子，将它与本次特征异或，再加密发送。服务器解密后计算两份盲化特征的汉明距离。组装和核验响应两步合计 0.20959~ms，占三方总时间的 52.6\%。
 
-\clearpage\section{注册与认证功能验证}\label{sec:verify}
-\sub{程序重启后的凭据复用}
+计入客户端与认证器协议（CTAP）后，注册和登录的计算时间见\refsec{full}。
 
-注册时，认证器保管凭据私钥。客户端用服务器公钥 $pk_S$ 加密盲化后的参考特征，服务器登记凭据公钥并保存参考特征密文。
+\clearpage\section{实验设计}\label{sec:method}
 
-每个账户注册后登录两次。每次登录前重启程序，认证器和服务器从原目录恢复记录。客户端与认证器用 PIN 建立新的绑定状态 $bs$，作为本轮命令的认证密钥。服务器生成新挑战。
+《项目结项报告》第 4.1、4.2 节（表 4）与姜茗茗博士论文《基于生物特征的认证与密钥协商协议》第 7.4 节（表 7.1）所列的实验结果相同。本次沿用两表的分组与指标，用 ML-KEM 替代 Kyber，在同一台计算机上重测各方案。
 
-\par\begingroup\centering
-\begin{tikzpicture}[x=1mm,y=1mm,font=\small,
-  runbox/.style={draw=manualink,rounded corners=1.3pt,minimum width=45mm,minimum height=23mm,align=center,inner sep=1mm},
-  leg/.style={->,>=stealth,draw=manualink,semithick}]
-\node[runbox] (a) at (23,0) {\textbf{首次注册}\\[2pt]保存凭据\\两端计数均为 0};
-\node[runbox] (b) at (82,0) {\textbf{第一次登录}\\[2pt]读取注册记录\\两端计数均为 1};
-\node[runbox] (c) at (141,0) {\textbf{第二次登录}\\[2pt]读取更新后的记录\\两端计数均为 2};
-\draw[leg] (a)--node[above,font=\footnotesize]{重启}(b);
-\draw[leg] (b)--node[above,font=\footnotesize]{重启}(c);
-\end{tikzpicture}
-\figtitle{cycle}{同一账户在三次独立运行中的凭据读写和计数变化}
-\par\endgroup
+\sub{凭据算法与参数}
 
-使用合成特征时，200 次注册和 400 次登录均成功。两端计数变化与\fid{cycle} 一致。
+按《项目结项报告》图 31，密钥封装（KEM）方案以密文作为挑战，数字签名（SIG）方案以随机数作为挑战。客户端和服务器均从外部取得令牌绑定状态 $tb$。
 
-\sub{生物特征比对的临界条件}
-两份特征取值不同的位数称为汉明距离。本程序的通过条件是汉明距离不超过 150 位。另注册一个账户，保持 PIN 不变，依次用相差 150 位和 151 位的样本登录。
+\begingroup\centering
+\tabletitle{sets}{凭据参数与签名对照组}
+\fontsize{10.4}{14.46}\selectfont\renewcommand{\arraystretch}{1.32}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllll@{}}
+\toprule
+分组 & KEM & Dilithium & Falcon & SPHINCS+ \\
+\midrule
+512 & ML-KEM-512 & Dilithium2 & Falcon-512 & SHAKE-128f-simple \\
+768 & ML-KEM-768 & Dilithium3 & — & SHAKE-192f-simple \\
+1024 & ML-KEM-1024 & Dilithium5 & Falcon-1024 & SHAKE-256f-simple \\
+\bottomrule\end{tabular*}\par\endgroup
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.15}
-\tabletitle{decisions}{同一账户的特征比对及 PIN 重试结果}
-\begin{tabularx}{.99\linewidth}{@{}Xclrr@{}}\toprule
-操作 & 用户在场确认 & 结果 & 认证器计数 & 服务器计数\\\midrule
-注册参考特征 & 是 & 注册成功 & 0 & 0\\
-相差 150 位 & 是 & 允许登录 & 1 & 1\\
-相差 151 位 & 是 & 特征比对失败 & 2 & 2\\
-相差 150 位，PIN 错误 & 否 & 绑定失败 & — & —\\
-相差 150 位，PIN 正确 & 是 & 允许登录 & 3 & 3\\
-\bottomrule\end{tabularx}\par\endgroup
+\tid{sets}~的三组参数依次对应原表的 NIST 类别 1、3、5。liboqs 将 Dilithium2 标为类别 2，本次将它与 ML-KEM-512 对照。Falcon 没有中档参数。
 
-相差 150 位时登录成功，相差 151 位时登录失败。认证器在发送响应前保存新计数。服务器核验凭据后先更新计数，再比对生物特征。因此，第二次登录虽未通过特征比对，两端计数仍从 1 增至 2。
+双因子方案按《项目结项报告》图 35 传递盲化因子、加密特征，两项均使用 \mbox{ML-KEM-1024}。注册与认证各用一份 512 位合成特征，二者相差 128 位。特征提取不计时。
 
-\sub{PIN 输入错误后的重试}
-\tid{decisions} 最后两次登录使用同一样本。输错 PIN 后，绑定失败，未触发用户在场确认，两端未输出计数（记为“—”）。用原 PIN 重试成功，计数从 2 增至 3。
+\sub{计时与汇总}
 
-\clearpage\section{注册与认证性能}\label{sec:performance}
-\sub{首次注册与重启后登录的端到端时延}\label{sec:cli}
-在凭据复用实验中，分别记录首次注册和两次登录的端到端时延。计时从启动程序开始，到三个进程全部退出为止。创建账户目录和核对结果在计时区间之外。
+各组预热 20 次后，换用新凭据测量 10 批，每批 100 次。每轮由不同的组先测。程序用单调时钟记录五项操作的用时，逐次核对认证结果和计数器。若 $t_{X,i}$ 为参与方 $X$ 在第 $i$ 次认证中的计算用时，则
+\[
+  \mathrm{RT}(X)=\frac{1}{1{,}000}\sum_{i=1}^{1{,}000}t_{X,i},
+  \qquad
+  \mathrm{RT}(T+C+S)=\mathrm{RT}(T)+\mathrm{RT}(C)+\mathrm{RT}(S).
+\]
+三方在同一进程中依次执行。计时不含进程启动、消息传送、文件读写和等待用户确认的时间。全部 1,000 次结果按纳秒累加。合计、差额和占比均用未舍入的数据计算。
 
-两种认证模式各预热 10 轮，随后分 5 批测量，每批 40 轮。相邻两轮交换单因子和双因子的测试顺序。\tid{cli} 分别列出第一次和第二次登录的结果，最后一行汇总全部 400 次登录。
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.24}
-\tabletitle{cli}{三进程模式下注册与登录的端到端时延（毫秒）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
-操作 & 次数 & 均值 & 中位数 & P95 & 最大值\\\midrule
-首次注册 & 200 & 7.253 & 7.224 & 7.722 & 8.773\\
-第一次登录 & 200 & 4.756 & 4.674 & 5.144 & 10.649\\
-第二次登录 & 200 & 4.670 & 4.560 & 5.058 & 16.518\\
-\midrule 全部登录 & 400 & 4.713 & 4.629 & 5.128 & 16.518\\
-\bottomrule\end{tabularx}\par\endgroup
+\sub{运行环境}
 
-登录时延中位数比首次注册低 2.595 毫秒。首次注册需要配置 PIN、生成凭据密钥对和服务器密钥对，并保存盲化参考特征的密文。重启后，双方直接读取已有记录。
+Apple M3 Pro，18~GB 内存，macOS 14.4.1。项目代码用 Apple Clang 15.0.0（\code{-O2}）编译，使用 OpenSSL 3.4.0 和 libsodium 1.0.19。签名对照调用 liboqs（\code{154ae5cc}）的便携实现，签名算法使用库的 \code{-O3} 设置。
 
-\fid{pct} 对比两种操作的时延分布。将注册和登录各自的记录按时延升序排列，两条曲线在第 50 百分位的取值就是相应的中位数。
+\clearpage\section{与数字签名方案的比较}\label{sec:comparison}
 
-\par\begingroup\centering
-\begin{tikzpicture}
-\begin{axis}[width=.98\linewidth,height=6.7cm,axis lines*=left,
- xmin=5,xmax=95,ymin=3.5,ymax=8.65,xtick={5,25,50,75,95},ytick={4,5,6,7,8},
- grid=major,grid style={black!12},tick label style={font=\small},label style={font=\small},
- ylabel={端到端时延（毫秒）},xlabel={百分位},legend style={draw=none,at={(.035,.96)},anchor=north west,font=\small},legend columns=2]
-\addplot[black,densely dashed,no marks,line width=1.05pt] coordinates {(5,6.826845) (6,6.830998) (7,6.845779) (8,6.860123) (9,6.881376) (10,6.892725) (11,6.906048) (12,6.924470) (13,6.930743) (14,6.935185) (15,6.947431) (16,6.959996) (17,6.964302) (18,6.971177) (19,6.974330) (20,6.980434) (21,6.984409) (22,6.987238) (23,6.996591) (24,7.009044) (25,7.015001) (26,7.026235) (27,7.037420) (28,7.060613) (29,7.068955) (30,7.075916) (31,7.082038) (32,7.093049) (33,7.106117) (34,7.113825) (35,7.127332) (36,7.141237) (37,7.143450) (38,7.153724) (39,7.157986) (40,7.165925) (41,7.174609) (42,7.176939) (43,7.180911) (44,7.191640) (45,7.195215) (46,7.203880) (47,7.208930) (48,7.213882) (49,7.219312) (50,7.224250) (51,7.229706) (52,7.234331) (53,7.241090) (54,7.254022) (55,7.262465) (56,7.275888) (57,7.276976) (58,7.282314) (59,7.287999) (60,7.291933) (61,7.299385) (62,7.313191) (63,7.321060) (64,7.325010) (65,7.332532) (66,7.336275) (67,7.341796) (68,7.350679) (69,7.355560) (70,7.362863) (71,7.381578) (72,7.403188) (73,7.407209) (74,7.414917) (75,7.425354) (76,7.434361) (77,7.438086) (78,7.445069) (79,7.449391) (80,7.454324) (81,7.476113) (82,7.485037) (83,7.521942) (84,7.531277) (85,7.544306) (86,7.553064) (87,7.560483) (88,7.589295) (89,7.602669) (90,7.610037) (91,7.615744) (92,7.630250) (93,7.677059) (94,7.710684) (95,7.722067)};\addlegendentry{首次注册}
-\addplot[accent,no marks,line width=1.05pt] coordinates {(5,4.300298) (6,4.320716) (7,4.329240) (8,4.336349) (9,4.343359) (10,4.349250) (11,4.375804) (12,4.379401) (13,4.382227) (14,4.386369) (15,4.389129) (16,4.392159) (17,4.397233) (18,4.410661) (19,4.417632) (20,4.425000) (21,4.431437) (22,4.436193) (23,4.443035) (24,4.456755) (25,4.461896) (26,4.465989) (27,4.469785) (28,4.477156) (29,4.495703) (30,4.501495) (31,4.510286) (32,4.515700) (33,4.520723) (34,4.522479) (35,4.533355) (36,4.538044) (37,4.541906) (38,4.550113) (39,4.555706) (40,4.561050) (41,4.577852) (42,4.580693) (43,4.589482) (44,4.597969) (45,4.606323) (46,4.609773) (47,4.615503) (48,4.620172) (49,4.626359) (50,4.629042) (51,4.634322) (52,4.639510) (53,4.641203) (54,4.642795) (55,4.649712) (56,4.653996) (57,4.655955) (58,4.665530) (59,4.670762) (60,4.673617) (61,4.676847) (62,4.682072) (63,4.686011) (64,4.689376) (65,4.696820) (66,4.707864) (67,4.716391) (68,4.727129) (69,4.733133) (70,4.739521) (71,4.743205) (72,4.753250) (73,4.768082) (74,4.774382) (75,4.782093) (76,4.793887) (77,4.804519) (78,4.818019) (79,4.829186) (80,4.835934) (81,4.852300) (82,4.871185) (83,4.885695) (84,4.905392) (85,4.914644) (86,4.923684) (87,4.938001) (88,4.945922) (89,4.959749) (90,4.994933) (91,5.005458) (92,5.041168) (93,5.092009) (94,5.115279) (95,5.128207)};\addlegendentry{重启后登录}
-\addplot[only marks,mark=*,mark size=1.8pt,color=black,forget plot] coordinates {(50,7.22425)};
-\node[fill=white,inner sep=1.6pt,font=\small,anchor=north,yshift=-4pt] at (axis cs:50,7.22425){7.224};
-\addplot[only marks,mark=*,mark size=1.8pt,color=accent,forget plot] coordinates {(50,4.6290415)};
-\node[fill=white,inner sep=1.6pt,font=\small,anchor=south,yshift=4pt] at (axis cs:50,4.6290415){4.629};
-\end{axis}
-\end{tikzpicture}
-\figtitle{pct}{首次注册和重启后登录的时延分布（第 5 至第 95 百分位）}
-\par\endgroup
+\sub{三方总计算时间}
 
-每批有 80 次登录，五批登录时延的中位数介于 4.518 和 4.714 毫秒之间。400 次登录中，380 次在 5.128 毫秒内完成，2 次超过 10 毫秒，最长一次为 16.518 毫秒。
+双因子方案在三组中的用时均短于 SPHINCS+，在 512 和 1024 组中也短于 Falcon。与 Dilithium 的比较结果随参数而变。各组均在计时前生成凭据密钥对。
 
-\clearpage\sub{各阶段的运行时间}\label{sec:stages}
-单进程实验每轮先注册，再用内存中的凭据完成认证。两次操作均模拟认证器上电初始化（Reboot），只有首次注册时才执行 PIN 初始化配置（Setup）。
+\begingroup\centering
+\tabletitle{times}{各方案认证阶段的平均计算时间（ms）}
+\fontsize{10.5}{14.59}\selectfont\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+分组 & 方案 & $\mathrm{RT}(T)$ & $\mathrm{RT}(C)$ & $\mathrm{RT}(S)$ & $\mathrm{RT}(T+C+S)$ \\
+\midrule
+512 & 单因子 KEM & 0.02809 & 0.00148 & 0.02707 & 0.05663 \\
+ & \textbf{双因子 KEM} & 0.07338 & 0.14762 & 0.12954 & \textbf{0.35055} \\
+ & Dilithium2 & 0.17235 & 0.00025 & 0.04455 & 0.21715 \\
+ & Falcon-512 & 2.59914 & 0.00018 & 0.02919 & 2.62852 \\
+ & SPHINCS+~128f & 24.99408 & 0.00070 & 1.48396 & 26.47874 \\
+\midrule
+768 & 单因子 KEM & 0.03894 & 0.00111 & 0.03642 & 0.07647 \\
+ & \textbf{双因子 KEM} & 0.08420 & 0.14466 & 0.14206 & \textbf{0.37092} \\
+ & Dilithium3 & 0.28822 & 0.00023 & 0.07032 & 0.35876 \\
+ & SPHINCS+~192f & 41.95959 & 0.00129 & 2.24654 & 44.20741 \\
+\midrule
+1024 & 单因子 KEM & 0.05415 & 0.00158 & 0.04869 & 0.10442 \\
+ & \textbf{双因子 KEM} & 0.09929 & 0.14363 & 0.15547 & \textbf{0.39839} \\
+ & Dilithium5 & 0.35733 & 0.00027 & 0.11443 & 0.47202 \\
+ & Falcon-1024 & 5.67622 & 0.00019 & 0.05591 & 5.73232 \\
+ & SPHINCS+~256f & 85.89135 & 0.00161 & 2.29985 & 88.19282 \\
+\bottomrule\end{tabular*}\par\endgroup
 
-\tid{api} 汇总各项平均运行时间，不含进程启动、通信和文件读写。客户端通过 CTAP 的 Auth 授权命令，认证器通过 Validate 核验命令。
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.10}
-\tabletitle{api}{单进程各阶段平均运行时间（\mbox{ML-KEM-1024}，注册与认证各 500 次，单位为微秒）}
-\begin{tabularx}{.99\linewidth}{@{}lXrr@{}}\toprule
-阶段 & 主要操作 & 注册 & 认证\\\midrule
-上电初始化 & 认证器生成 P-384 临时密钥对 & 602.25 & 599.20\\
-PIN 初始化配置 & 协商密钥，加密传送 PIN，保存 PIN 哈希值 & 1,851.06 & —\\
-绑定（Bind） & 客户端与认证器运行 TEMPO，认证器核验密钥确认符 & 233.17 & 230.52\\
-生成服务器密钥 & 服务器生成保护盲化特征的密钥对 & 39.19 & —\\
-\midrule 生成挑战 & 服务器生成注册或认证挑战 & 1.16 & 43.74\\
-构造并授权命令 & 客户端构造命令并计算认证标签 $t$ & 43.51 & 48.11\\
-核验命令并响应 & 认证器核验标签、确认用户在场并生成响应 & 88.13 & 101.41\\
-组装完整响应 & 客户端盲化并加密生物特征，组装响应 & 93.44 & 92.53\\
-核验完整响应 & 服务器保存注册记录或核验两个因子 & 0.99 & 101.23\\
-\midrule 合计 & 各阶段平均运行时间之和 & 2,952.89 & 1,216.75\\
-\bottomrule\end{tabularx}\par\endgroup
+\begingroup\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[guide] (0.000,0.35) -- (0.000,-3.350);
+\node[font=\footnotesize,text=manualink] at (0.0000,-3.6150) {0.01};
+\draw[guide] (2.780,0.35) -- (2.780,-3.350);
+\node[font=\footnotesize,text=manualink] at (2.7800,-3.6150) {0.1};
+\draw[guide] (5.560,0.35) -- (5.560,-3.350);
+\node[font=\footnotesize,text=manualink] at (5.5600,-3.6150) {1};
+\draw[guide] (8.340,0.35) -- (8.340,-3.350);
+\node[font=\footnotesize,text=manualink] at (8.3400,-3.6150) {10};
+\draw[guide] (11.120,0.35) -- (11.120,-3.350);
+\node[font=\footnotesize,text=manualink] at (11.1200,-3.6150) {100};
+\fill[protocol] (0.56000,0.7500) circle[radius=2.15pt];
+\node[anchor=west,font=\footnotesize] at (0.7200,0.7500) {512 组};
+\draw[manualink,fill=white,line width=.8pt] (4.30200,0.6820) rectangle (4.43800,0.8180);
+\node[anchor=west,font=\footnotesize] at (4.5300,0.7500) {768 组};
+\fill[black] (8.18000,0.8460) -- (8.09000,0.6840) -- (8.27000,0.6840) -- cycle;
+\node[anchor=west,font=\footnotesize] at (8.3400,0.7500) {1024 组};
+\node[anchor=east,inner sep=0pt] at (-0.2100,0.0000) {单因子 KEM};
+\draw[guide,densely dotted] (0,0.000) -- (11.12,0.000);
+\fill[protocol] (2.09356,0.2070) circle[radius=2.15pt];
+\draw[manualink,fill=white,line width=.8pt] (2.38812,-0.0680) rectangle (2.52412,0.0680);
+\fill[black] (2.83224,-0.1110) -- (2.74224,-0.2730) -- (2.92224,-0.2730) -- cycle;
+\node[anchor=east,inner sep=0pt] at (-0.2100,-0.7500) {双因子 KEM};
+\draw[guide,densely dotted] (0,-0.750) -- (11.12,-0.750);
+\fill[protocol] (4.29439,-0.5430) circle[radius=2.15pt];
+\draw[manualink,fill=white,line width=.8pt] (4.29459,-0.8180) rectangle (4.43059,-0.6820);
+\fill[black] (4.44885,-0.8610) -- (4.35885,-1.0230) -- (4.53885,-1.0230) -- cycle;
+\node[anchor=east,inner sep=0pt] at (-0.2100,-1.5000) {Dilithium};
+\draw[guide,densely dotted] (0,-1.500) -- (11.12,-1.500);
+\fill[protocol] (3.71618,-1.2930) circle[radius=2.15pt];
+\draw[manualink,fill=white,line width=.8pt] (4.25436,-1.5680) rectangle (4.39036,-1.4320);
+\fill[black] (4.65362,-1.6110) -- (4.56362,-1.7730) -- (4.74362,-1.7730) -- cycle;
+\node[anchor=east,inner sep=0pt] at (-0.2100,-2.2500) {Falcon};
+\draw[guide,densely dotted] (0,-2.250) -- (11.12,-2.250);
+\fill[protocol] (6.72680,-2.0430) circle[radius=2.15pt];
+\fill[black] (7.66816,-2.3610) -- (7.57816,-2.5230) -- (7.75816,-2.5230) -- cycle;
+\node[anchor=east,inner sep=0pt] at (-0.2100,-3.0000) {SPHINCS+};
+\draw[guide,densely dotted] (0,-3.000) -- (11.12,-3.000);
+\fill[protocol] (9.51565,-2.7930) circle[radius=2.15pt];
+\draw[manualink,fill=white,line width=.8pt] (10.06648,-3.0680) rectangle (10.20248,-2.9320);
+\fill[black] (10.96830,-3.1110) -- (10.87830,-3.2730) -- (11.05830,-3.2730) -- cycle;
+\end{tikzpicture}\par\nobreak\vspace{-3pt}
+\figtitle{all}{各方案的三方平均总计算时间（ms，横轴为对数刻度）}\endgroup
 
-注册阶段，PIN 初始化配置平均用时 1,851.06 微秒，占总运行时间的 62.7\%。认证阶段省去这一步，上电初始化和绑定合计占总运行时间的 68.2\%。
-\sub{凭据参数对运行时间的影响}\label{sec:ranks}
-测量程序在注册时优先选用待测凭据参数，认证时沿用该参数。传递盲化因子和加密盲化特征时，密钥封装算法均固定为 \mbox{ML-KEM-1024}。
+与同组的 Dilithium 方案相比，双因子认证在 512 组多用 0.13340~ms，在 768 组多用 0.01215~ms，在 1024 组少用 0.07364~ms。
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.14}
-\tabletitle{ranks}{三档凭据参数下的平均运行时间（单进程，单位为微秒）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
-& \multicolumn{2}{c}{各阶段合计} & \multicolumn{3}{c@{}}{认证阶段分项}\\
-\cmidrule(lr){2-3}\cmidrule(l){4-6}
-凭据参数 & 注册 & 认证 & 上电初始化 & 绑定 & 生成挑战至核验响应\\\midrule
-\mbox{ML-KEM-512} & 2,931.00 & 1,166.09 & 599.58 & 232.46 & 334.04\\
-\mbox{ML-KEM-768} & 2,945.87 & 1,189.20 & 602.65 & 230.96 & 355.59\\
-\mbox{ML-KEM-1024} & 2,952.89 & 1,216.75 & 599.20 & 230.52 & 387.02\\
-\bottomrule\end{tabularx}\par\endgroup
+\clearpage\sub{计算时间在三方之间的分配}
 
-认证时，服务器封装密钥并生成挑战，认证器解封装后生成验证符~$\sigma$。从 \mbox{ML-KEM-512} 换到 \mbox{ML-KEM-1024}，\tid{api} 中“生成挑战”和“核验命令并响应”的平均运行时间之和由 93.61 微秒增至 145.15 微秒。上电初始化约需 600 微秒，绑定约需 230 微秒。
+在 1024 组中，采用 Dilithium5 时，认证器对认证数据和客户端摘要签名，平均用时 0.35733~ms。双因子方案中，认证器执行密钥解封装、计算消息认证码并保护盲化因子，平均用时 0.09929~ms。
 
-\clearpage\section{通信与存储开销}\label{sec:resource}
-\sub{注册与认证的通信开销}\label{sec:wire}
-通信开销（CC）包括 \mbox{2FA-WebAuthn} 的四条报文、CTAP 的三条绑定消息和命令认证标签。首次注册另计两条 PIN 初始化配置消息。服务器公钥从本地文件读取，不计入通信开销。
+\begingroup\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[draw=manualink!60,line width=.35pt,fill=protocol] (0.1100,.62) rectangle ++(.4,.26);
+\node[anchor=west,font=\footnotesize] at (0.6400,0.7500) {认证器};
+\draw[draw=manualink!60,line width=.35pt,fill=manualink!46] (3.9000,.62) rectangle ++(.4,.26);
+\node[anchor=west,font=\footnotesize] at (4.4300,0.7500) {客户端};
+\draw[draw=manualink!60,line width=.35pt,fill=manualink!13] (7.6900,.62) rectangle ++(.4,.26);
+\node[anchor=west,font=\footnotesize] at (8.2200,0.7500) {服务器};
+\node[anchor=east,inner sep=0pt] at (-0.2000,0.0000) {单因子 KEM};
+\fill[protocol] (0.000000,-0.2300) rectangle (5.237678,0.2300);
+\node[font=\footnotesize,text=white] at (2.6188,0.0000) {51.9\%};
+\fill[manualink!46] (5.237678,-0.2300) rectangle (5.390387,0.2300);
+\fill[manualink!13] (5.390387,-0.2300) rectangle (10.100000,0.2300);
+\node[font=\footnotesize,text=black] at (7.7452,0.0000) {46.6\%};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-0.7700) {双因子 KEM};
+\fill[protocol] (0.000000,-1.0000) rectangle (2.517164,-0.5400);
+\node[font=\footnotesize,text=white] at (1.2586,-0.7700) {24.9\%};
+\fill[manualink!46] (2.517164,-1.0000) rectangle (6.158401,-0.5400);
+\node[font=\footnotesize,text=black] at (4.3378,-0.7700) {36.1\%};
+\fill[manualink!13] (6.158401,-1.0000) rectangle (10.100000,-0.5400);
+\node[font=\footnotesize,text=black] at (8.1292,-0.7700) {39.0\%};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-1.5400) {Dilithium};
+\fill[protocol] (0.000000,-1.7700) rectangle (7.645760,-1.3100);
+\node[font=\footnotesize,text=white] at (3.8229,-1.5400) {75.7\%};
+\fill[manualink!46] (7.645760,-1.7700) rectangle (7.651554,-1.3100);
+\fill[manualink!13] (7.651554,-1.7700) rectangle (10.100000,-1.3100);
+\node[font=\footnotesize,text=black] at (8.8758,-1.5400) {24.2\%};
+\node[anchor=east,inner sep=0pt] at (-0.2000,-2.3100) {Falcon};
+\fill[protocol] (0.000000,-2.5400) rectangle (10.001152,-2.0800);
+\node[font=\footnotesize,text=white] at (5.0006,-2.3100) {99.0\%};
+\fill[manualink!46] (10.001152,-2.5400) rectangle (10.001487,-2.0800);
+\fill[manualink!13] (10.001487,-2.5400) rectangle (10.100000,-2.0800);
+\node[anchor=east,inner sep=0pt] at (-0.2000,-3.0800) {SPHINCS+};
+\fill[protocol] (0.000000,-3.3100) rectangle (9.836432,-2.8500);
+\node[font=\footnotesize,text=white] at (4.9182,-3.0800) {97.4\%};
+\fill[manualink!46] (9.836432,-3.3100) rectangle (9.836617,-2.8500);
+\fill[manualink!13] (9.836617,-3.3100) rectangle (10.100000,-2.8500);
+\end{tikzpicture}\par\nobreak\vspace{-3pt}
+\figtitle{share}{1024 组中各方计算时间占本方案总计算时间的比例}\endgroup
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.10}
-\tabletitle{traffic}{注册与认证的单次通信开销（\mbox{ML-KEM-1024}，单位为字节）}
-\begin{tabularx}{.99\linewidth}{@{}lXrr@{}}\toprule
-消息 & 传输方向 & 注册 & 认证\\\midrule
-PIN 初始化配置 & 认证器与客户端 & 306 & —\\
-绑定 & 客户端与认证器 & 2,400 & 2,400\\
-命令认证标签 $t$ & 客户端 $\to$ 认证器 & 32 & 32\\
-\midrule 挑战 & 服务器 $\to$ 客户端 & 82 & 1,645\\
-命令 & 客户端 $\to$ 认证器 & 1,656 & 3,181\\
-设备响应 & 认证器 $\to$ 客户端 & 3,281 & 1,770\\
-完整响应 & 客户端 $\to$ 服务器 & 3,385 & 1,906\\
-\midrule 总通信开销 & & 11,142 & 10,934\\
-\bottomrule\end{tabularx}\par\endgroup
+与 Dilithium5 相比，双因子方案的客户端和服务器合计多用 0.18440~ms，认证器少用 0.25804~ms。三方合计节省 0.07364~ms，降幅为 15.6\%。特征验证引入的各项计算见\refsec{delta}。
 
-认证阶段，客户端发给认证器的命令长 3,181 字节，包含服务器发来的封装密文和客户端为接收盲化因子生成的一次性公钥。
+\sub{认证报文长度}
 
-注册和认证时，本地套接字分别写入 11,187 和 10,979 字节。比\tid{traffic} 多出的 45 字节中，32 字节是客户端另发给服务器的令牌绑定状态 $tb$，13 字节用于进程控制。
+一次认证的通信量 $\mathrm{CC}(T+C+S)$ 为挑战、命令、设备响应、客户端最终响应四帧的有效长度之和。Falcon 的签名长度可变，表中列出 1,000 次的平均字节数。
 
-\sub{凭据参数对通信开销的影响}
-改变凭据参数时，CTAP 的通信开销不变。\tid{wire} 单列挑战、命令、设备响应和完整响应四条报文的长度之和。
+\begingroup\centering
+\tabletitle{wire}{一次认证的平均通信量（字节）}
+\fontsize{11.1}{15.43}\selectfont\renewcommand{\arraystretch}{1.32}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+方案 & 512 组 & 768 组 & 1024 组 \\
+\midrule
+单因子 KEM & 1,902 & 2,542 & 3,502 \\
+双因子 KEM & 6,838 & 7,478 & 8,438 \\
+Dilithium & 5,206 & 6,952 & 9,556 \\
+Falcon & 1,676.184 & — & 2,907.122 \\
+SPHINCS+ & 34,542 & 71,694 & 100,078 \\
+\bottomrule\end{tabular*}\par\endgroup
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.18}
-\tabletitle{wire}{三档凭据参数下的通信开销（字节）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrr@{}}\toprule
-& \multicolumn{2}{c}{注册阶段} & \multicolumn{2}{c@{}}{认证阶段}\\
-\cmidrule(lr){2-3}\cmidrule(l){4-5}
-凭据参数 & 四条报文合计 & 总通信开销 & 四条报文合计 & 总通信开销\\\midrule
-\mbox{ML-KEM-512} & 6,868 & 9,606 & 6,902 & 9,334\\
-\mbox{ML-KEM-768} & 7,636 & 10,374 & 7,542 & 9,974\\
-\mbox{ML-KEM-1024} & 8,404 & 11,142 & 8,502 & 10,934\\
-\bottomrule\end{tabularx}\par\endgroup
+与单因子 KEM 相比，双因子每次多传 4,936 字节。其中，服务器另发 32 字节随机数，客户端命令增加 1,568 字节，认证器响应增加 1,632 字节，客户端最终响应增加 1,704 字节。双因子的通信量在 512 和 768 组高于 Dilithium，在 1024 组低于 Dilithium5。
 
-从 \mbox{ML-KEM-512} 换到 \mbox{ML-KEM-1024}，公钥增加 768 字节，封装密文增加 800 字节。注册时设备响应和完整响应各携带一次公钥，合计增加 1,536 字节。认证时挑战和命令各携带一次密文，合计增加 1,600 字节。
-\clearpage\sub{每个账户的存储空间}\label{sec:storage}
-为复用已注册的凭据，认证器和服务器各自保留一份加密记录和对应的存储密钥。\tid{files} 列出时延实验中每个账户在 \code{credentials/} 目录下保存的文件。
+\clearpage\section{第二因子增加的计算时间}\label{sec:delta}
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.11}
-\tabletitle{files}{注册后每个账户保存的文件及其长度}
-\begin{tabularx}{.99\linewidth}{@{}lXr@{}}\toprule
-文件名 & 保存的内容 & 长度（字节）\\\midrule
-\code{device.state} & PIN 哈希值、凭据私钥、计数器和盲化因子 & 3,411\\
-\code{device.key} & 设备记录的存储密钥 & 32\\
-\code{account.state} & 凭据公钥、计数器、服务器密钥对和盲化参考特征的密文 & 8,097\\
-\code{account.key} & 账户记录的存储密钥 & 32\\
-\code{site.pub} & 供客户端加密盲化特征的服务器公钥 $pk_S$ & 1,568\\
-\midrule 合计 & 一个账户、一份凭据 & 13,140\\
-\bottomrule\end{tabularx}\par\endgroup
+\sub{同一凭据参数下的差额}
 
-两种模式的记录都按最大参数集预留空间。双因子模式另存一份服务器公钥，供客户端读取。200 轮实验中，更新计数后各文件长度均未改变。
-\section{双因子认证性能分析}\label{sec:dual}
-\sub{引入第二因子后的额外开销}\label{sec:increment}
-两种模式在同一台计算机上各测 400 次登录，凭据参数相同。双因子组使用合成特征。\tid{increment} 以单因子模式为基准计算增幅。
+在同一组中，用双因子的平均用时减去单因子的平均用时，得到传递盲化因子、加解密特征、比对特征及处理附加字段增加的计算时间。
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.18}
-\tabletitle{increment}{采用 \mbox{ML-KEM-1024} 时两种模式的登录开销}
-\begin{tabularx}{.99\linewidth}{@{}Xrrr@{}}\toprule
-指标 & 单因子 & 双因子 & 增幅\\\midrule
-登录时延中位数（毫秒） & 4.255 & 4.629 & 8.8\%\\
-登录时延 P95（毫秒） & 4.710 & 5.128 & 8.9\%\\
-单次登录通信开销（字节） & 5,998 & 10,934 & 82.3\%\\
-每个账户的文件总长度（字节） & 11,572 & 13,140 & 13.5\%\\
-\bottomrule\end{tabularx}\par\endgroup
+\begingroup\centering
+\tabletitle{difference}{双因子与单因子认证的平均计算时间之差（ms）}
+\fontsize{11.2}{15.57}\selectfont\renewcommand{\arraystretch}{1.4}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+凭据参数 & 认证器 & 客户端 & 服务器 & 三方合计 \\
+\midrule
+ML-KEM-512 & 0.04529 & 0.14614 & 0.10248 & 0.29391 \\
+ML-KEM-768 & 0.04525 & 0.14355 & 0.10564 & 0.29445 \\
+ML-KEM-1024 & 0.04514 & 0.14205 & 0.10678 & 0.29396 \\
+\bottomrule\end{tabular*}\par\endgroup
 
-双因子登录的时延中位数比单因子高约 0.37 毫秒。每次登录多传输 4,936 字节，分别来自挑战中的随机数（32 字节）、命令中的一次性公钥（1,568 字节）、设备响应中传递盲化因子的字段（1,632 字节）和完整响应中的密文（1,704 字节）。
+三档凭据下，第二因子增加的总计算时间都约为 0.29~ms。切换凭据参数时，用于传递盲化因子的一次性密钥和用于加密特征的服务器密钥仍采用 ML-KEM-1024。
 
-客户端每次登录都生成一次性密钥对，用于接收认证器传来的盲化因子。随后，客户端用账户目录中的服务器公钥 $pk_S$ 加密盲化后的生物特征。
-\clearpage
-两种模式的上电初始化和绑定过程相同。\fid{modes} 比较认证阶段从生成挑战到核验完整响应的五项操作，运行时间取自单进程实验。
+\sub{三方各自增加的操作}
 
-\par\begingroup\centering
-\begin{tikzpicture}[x=1mm,y=-.91mm,font=\small]
-\path[use as bounding box] (0,0) rectangle(163,69);
-\draw[marksB] (39,0) rectangle (46,3);
-\node[anchor=west] at (47,1.5){单因子};
-\draw[marksD] (73,0) rectangle (80,3);
-\node[anchor=west] at (81,1.5){双因子};
-\node[anchor=east] at (163,1.5){单位为微秒};
-\foreach \n in {0,25,50,75,100}{
-  \draw[guide] ({39+1.04*\n},6)--({39+1.04*\n},63);
-  \node[font=\footnotesize] at ({39+1.04*\n},66.5){\n};}
-\node[anchor=east] at (37,12.0){生成挑战};
-\draw[marksB] (39,8.570) rectangle (83.568,11.530);
-\node[anchor=west,font=\footnotesize] at (83.968,10.050){42.85};
-\draw[marksD] (39,12.470) rectangle (84.488,15.430);
-\node[anchor=west,font=\footnotesize] at (84.888,13.950){43.74};
-\node[anchor=east] at (37,23.25){构造并授权命令};
-\draw[marksB] (39,19.820) rectangle (45.027,22.780);
-\node[anchor=west,font=\footnotesize] at (45.427,21.300){5.79};
-\draw[marksD] (39,23.720) rectangle (89.038,26.680);
-\node[anchor=west,font=\footnotesize] at (89.438,25.200){48.11};
-\node[anchor=east] at (37,34.5){核验命令并响应};
-\draw[marksB] (39,31.070) rectangle (96.780,34.030);
-\node[anchor=west,font=\footnotesize] at (97.180,32.550){55.56};
-\draw[marksD] (39,34.970) rectangle (144.469,37.930);
-\node[anchor=west,font=\footnotesize] at (144.869,36.450){101.41};
-\node[anchor=east] at (37,45.75){组装完整响应};
-\draw[marksB] (39,42.320) rectangle (39.020,45.280);
-\node[anchor=west,font=\footnotesize] at (39.420,43.800){0.02};
-\draw[marksD] (39,46.220) rectangle (135.226,49.180);
-\node[anchor=west,font=\footnotesize] at (135.626,47.700){92.53};
-\node[anchor=east] at (37,57.0){核验完整响应};
-\draw[marksB] (39,53.570) rectangle (41.607,56.530);
-\node[anchor=west,font=\footnotesize] at (42.007,55.050){2.51};
-\draw[marksD] (39,57.470) rectangle (144.282,60.430);
-\node[anchor=west,font=\footnotesize] at (144.682,58.950){101.23};
-\end{tikzpicture}
-\figtitle{modes}{两种模式下认证阶段各项操作的平均运行时间（各 500 次）}
-\par\endgroup
+\begingroup\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[guide] (0.00000,0.39) -- (0.00000,-2.39);
+\node[font=\footnotesize] at (0.0000,-2.6300) {0.00};
+\draw[guide] (2.41250,0.39) -- (2.41250,-2.39);
+\node[font=\footnotesize] at (2.4125,-2.6300) {0.04};
+\draw[guide] (4.82500,0.39) -- (4.82500,-2.39);
+\node[font=\footnotesize] at (4.8250,-2.6300) {0.08};
+\draw[guide] (7.23750,0.39) -- (7.23750,-2.39);
+\node[font=\footnotesize] at (7.2375,-2.6300) {0.12};
+\draw[guide] (9.65000,0.39) -- (9.65000,-2.39);
+\node[font=\footnotesize] at (9.6500,-2.6300) {0.16};
+\draw[marksB] (1.54,.62) rectangle ++(.45,.24);
+\node[anchor=west,font=\footnotesize] at (2.0700,0.7400) {单因子};
+\draw[marksD] (6.54,.62) rectangle ++(.45,.24);
+\node[anchor=west,font=\footnotesize] at (7.0700,0.7400) {双因子};
+\node[anchor=east] at (-0.2600,0.0000) {认证器};
+\draw[marksB] (0,0.043) rectangle ({0.054151502/0.16*9.65},0.297);
+\node[anchor=east,font=\footnotesize] at (11.8500,0.1700) {0.05415};
+\draw[marksD] (0,-0.297) rectangle ({0.099287627/0.16*9.65},-0.043);
+\node[anchor=east,font=\footnotesize] at (11.8500,-0.1700) {0.09929};
+\node[anchor=east] at (-0.2600,-1.0000) {客户端};
+\draw[marksB] (0,-0.957) rectangle ({0.001578839/0.16*9.65},-0.703);
+\node[anchor=east,font=\footnotesize] at (11.8500,-0.8300) {0.00158};
+\draw[marksD] (0,-1.297) rectangle ({0.143625818/0.16*9.65},-1.043);
+\node[anchor=east,font=\footnotesize] at (11.8500,-1.1700) {0.14363};
+\node[anchor=east] at (-0.2600,-2.0000) {服务器};
+\draw[marksB] (0,-1.957) rectangle ({0.048691928/0.16*9.65},-1.703);
+\node[anchor=east,font=\footnotesize] at (11.8500,-1.8300) {0.04869};
+\draw[marksD] (0,-2.297) rectangle ({0.155473368/0.16*9.65},-2.043);
+\node[anchor=east,font=\footnotesize] at (11.8500,-2.1700) {0.15547};
+\end{tikzpicture}\par\nobreak\vspace{-3pt}
+\figtitle{extra}{ML-KEM-1024 下两种认证方式的平均计算时间（ms）}\endgroup
 
-五项操作的平均运行时间之和从 106.73 微秒增至 387.02 微秒。新增的 280.29 微秒中，组装和核验完整响应占 191.23 微秒。客户端恢复盲化因子，对本次生物特征进行盲化，再用服务器公钥将盲化特征与随机数一同加密。服务器解密后核对随机数，计算本次盲化特征与盲化参考特征之间的汉明距离。
+\textbf{认证器}\quad 用客户端的一次性公钥封装密钥，再用该密钥生成掩码，与盲化因子异或后发送。认证器平均多用 0.04514~ms。
 
-\sub{同一人使用不同人脸样本的首次登录结果}\label{sec:samples}
-时延实验使用合成特征。为检验更换样本后的登录效果，另取五个数据集的人脸特征。1,643 人中有 1,642 人各有五份样本。每人用前四份样本的平均特征注册，重启后用第五份样本登录。
+\textbf{客户端}\quad 构造命令时生成一次性密钥对。收到响应后，客户端恢复盲化因子，再用服务器公钥加密随机数和盲化后的特征。客户端新增 0.14205~ms，占总增量的 48.3\%。
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.12}
-\tabletitle{samples}{人脸样本首次登录结果与离线比对结果（按账户统计）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
-数据集 & 人数 & 通过 & 拒绝 & 通过率（\%） & 判定不一致\\\midrule
-LFW & 422 & 413 & 9 & 97.87 & 0\\
-CFP & 500 & 480 & 20 & 96.00 & 0\\
-CMU PIE & 62 & 60 & 2 & 96.77 & 0\\
-Color FERET & 129 & 129 & 0 & 100.00 & 0\\
-FaceScrub & 529 & 478 & 51 & 90.36 & 0\\
-\midrule 合计 & 1,642 & 1,560 & 82 & 95.01 & 0\\
-\bottomrule\end{tabularx}\par\endgroup
+\textbf{服务器}\quad 生成挑战时另取随机数。核验时，服务器解密两份盲化特征，核对随机数并比对特征，平均多用 0.10678~ms。
 
-首次登录通过率为 95.01\%。82 名未通过者中有 51 人来自 FaceScrub。按 150 位阈值逐人离线比对，1,642 个账户的判定结果均与服务器一致。
+\clearpage\section{首次注册与重启登录}\label{sec:full}
 
-这 82 个账户改用注册时的参考特征重试，均登录成功。\tid{samples} 只统计使用第五份样本的首次登录结果。
+组合实验每轮注册一个新账户，在内存中保留注册记录，重新初始化认证器，模拟重启后的首次登录。每组重复 1,000 轮，分别统计注册与登录的计算时间。
 
-\clearpage\sub{比对阈值对判定结果的影响}\label{sec:distance}
-本程序将汉明距离阈值设为 150 位。为比较其他阈值下的结果，在每个数据集内，将每人的注册参考特征与所有人的第五份样本逐一离线比对。每组 $n$ 人产生 $n$ 对同人样本和 $n(n-1)$ 对异人样本，同一份特征会参与多次配对。
+\sub{默认参数下的分项用时}
 
-五个数据集合计得到 1,642 对同人样本和 726,768 对异人样本。\tid{dist} 中的通过率为汉明距离不超过相应阈值的样本对所占比例。异人样本只参加离线比对。
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.18}
-\tabletitle{dist}{不同汉明距离阈值下的离线比对结果（按样本对统计）}
-\begin{tabularx}{.99\linewidth}{@{}Xrrrrr@{}}\toprule
-阈值（位） & 同人通过 & 同人拒绝 & 同人通过率（\%） & 异人通过 & 异人通过率（\%）\\\midrule
-130 & 1,448 & 194 & 88.19 & 1 & 0.000138\\
-140 & 1,515 & 127 & 92.27 & 1 & 0.000138\\
-\textbf{150} & \textbf{1,560} & \textbf{82} & \textbf{95.01} & \textbf{1} & \textbf{0.000138}\\
-160 & 1,589 & 53 & 96.77 & 1 & 0.000138\\
-170 & 1,611 & 31 & 98.11 & 5 & 0.000688\\
-180 & 1,616 & 26 & 98.42 & 11 & 0.001514\\
-\bottomrule\end{tabularx}\par\endgroup
+认证器每次初始化都生成 P-384 临时密钥对。注册和登录分别执行一次 TEMPO A1-768 绑定，客户端生成命令标签，认证器核验标签并自动确认用户在场。
 
-在程序采用的 150 位阈值下，有 1 对异人样本通过，来自 FaceScrub。将阈值放宽到 160 位时，新增 29 对同人样本通过，异人通过数仍为 1 对。继续放宽到 170 位，又增加 22 对同人样本和 4 对异人样本。
-\section{评估结论}\label{sec:conclusion}
+\begingroup\centering
+\tabletitle{phases}{ML-KEM-1024 下各阶段的平均计算时间（ms）}
+\fontsize{11.2}{15.57}\selectfont\renewcommand{\arraystretch}{1.23}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+计算项目 & 首次注册 & 重启登录 \\
+\midrule
+认证器初始化（Reboot） & 0.64084 & 0.63843 \\
+首次设置 PIN（Setup） & 1.94167 & — \\
+绑定与密钥确认（Bind） & 0.24400 & 0.24277 \\
+命令授权（Auth、Validate） & 0.00955 & 0.01669 \\
+生成服务器加密密钥对 & 0.04088 & — \\
+WebAuthn 五项操作 & 0.23089 & 0.39188 \\
+\midrule
+\textbf{合计} & \textbf{3.10783} & \textbf{1.28976} \\
+\bottomrule\end{tabular*}\par\endgroup
 
-使用相差 128 位的合成特征时，200 个账户均完成注册，重启后的 400 次登录均成功。临界值测试中，相差 150 位时登录成功，相差 151 位时服务器拒绝登录。输错 PIN 后，用户可以使用原 PIN 和原凭据重新登录。
+设置 PIN 平均用时 1.94167~ms，只在首次注册时执行。服务器也只在注册时生成特征加密密钥对。重启登录时，初始化和绑定合计 0.88120~ms，占登录总计算时间的 68.3\%。
 
-本机三进程实验采用 \mbox{ML-KEM-1024}，双因子首次注册和重启后登录的端到端时延中位数分别为 7.224 和 4.629 毫秒。与单因子相比，登录时延中位数增加 8.8\%，通信开销增加 82.3\%。新增的运行时间主要用于客户端组装响应和服务器核验响应。每个账户另存一份 1,568 字节的服务器公钥。
+\sub{凭据参数对总用时的影响}
 
-在五个人脸数据集上，同一人使用不同样本注册和登录，首次登录通过率为 95.01\%。按 150 位阈值逐一核对，服务器的 1,560 次接受和 82 次拒绝均与离线判定一致。
+\begingroup\centering
+\tabletitle{combined}{CTAP 与 WebAuthn 组合后的平均计算时间（ms）}
+\fontsize{10.6}{14.73}\selectfont\renewcommand{\arraystretch}{1.38}
+\setlength{\tabcolsep}{3.0pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+凭据参数 & 注册合计 & 其中 WebAuthn & 登录合计 & 其中 WebAuthn \\
+\midrule
+ML-KEM-512 & 3.07519 & 0.20448 & 1.23306 & 0.33817 \\
+ML-KEM-768 & 3.09079 & 0.21542 & 1.25800 & 0.36177 \\
+ML-KEM-1024 & 3.10783 & 0.23089 & 1.28976 & 0.39188 \\
+\bottomrule\end{tabular*}\par\endgroup
 
-离线比对中，726,768 对异人样本有 1 对在 150 位阈值下通过。将阈值放宽到 170 位，同人通过率由 95.01\% 升至 98.11\%，异人通过数也由 1 对增至 5 对。
+从 ML-KEM-512 换到 ML-KEM-1024，登录的总计算时间增加 0.05670~ms。\tid{combined}~中的 \mbox{WebAuthn} 分项取自本次组合实验，已计入相应合计。
+
 \clearpage\appendix
-\ctexset{section/name={附录\space,},section/number=\Alph{section}}
-\section{实验复核与复现}\label{sec:appendix}
-\sub{从测量记录复算结果}
-解压评估包，在包含 \code{源码/} 和 \code{性能评估/} 的目录执行下列命令。前两条命令校验源码和评估文件。第三条使用 Python 3.10 或更高版本，从随包记录复算结果。
+\section{实验记录与复核方法}\label{sec:check}
+\sub{从原始数据复算}
 
-\fvset{listparameters={\setlength{\topsep}{3pt}\setlength{\partopsep}{0pt}}}
+在包含 \code{源码/} 和 \code{性能评估/} 的目录执行以下命令。复算只需 Python 3.10 或更高版本。脚本核对每组的轮次、两端计数器和报文长度。若结果与随附的汇总表一致，\code{diff} 不输出差异。
+
 \begin{sig}
-(cd 源码 && shasum -a 256 -c ../性能评估/实验/source.sha256)
-(cd 性能评估 && shasum -a 256 -c SHA256SUMS)
-python3 性能评估/实验/summary.py 性能评估/记录
+python3 -B 性能评估/实验/summary.py 性能评估/记录 |
+    diff - 性能评估/记录/summary.csv
 \end{sig}
 
-\par\begingroup\small\centering
-\renewcommand{\arraystretch}{1.08}
-\tabletitle{logs}{测量记录与主要图表的对应关系}
-\begin{tabularx}{.99\linewidth}{@{}llX@{}}\toprule
-记录文件 & 对应结果 & 记录内容\\\midrule
-\code{boundary.csv} & \tid{decisions} & 特征临界值、错误 PIN 及重试时的判定和计数。\\
-\code{cli.csv} & \tid{cli}、\fid{pct} & 两种模式共 1,200 条命令的时延、批次及计数。\\
-\code{api.csv} & 表~\ref{tab:api}~至表~\ref{tab:wire} & 两种模式、三档参数共 6,000 条运行时间和消息长度记录。\\
-\code{sockets.csv} & \refsec{wire} & 本机套接字各次写入的长度。\\
-\code{files.csv} & \tid{files} & 各账户文件的长度，注册和登录后分别核对。\\
-\code{features.csv} & \tid{samples} & 各数据集的首次登录、判定差异和参考特征复核结果。\\
-\code{distances.csv} & \tid{dist} & 各数据集的同人和异人样本对按汉明距离分组的计数。\\
-\bottomrule\end{tabularx}\par\endgroup
+\code{性能评估/记录/api.csv} 中的 \code{experiment} 列区分两次实验。\code{authentication} 各组用同一份凭据认证 1,000 次。\code{combined} 各组记录 1,000 个账户的注册和首次登录。两次实验分别预热，分别汇总。
 
-\sub{统计方法与人脸特征处理}
-用 \code{perf_counter_ns()} 记录端到端时延。将 $n$ 次时延按升序排列，在第 $1+p(n-1)$ 项处线性插值计算分位数。计算 P95 时，取 $p=0.95$。
+以\tid{main}~最后一行为例，在认证实验中选择 \code{mode=dual} 和 \code{credential=ML-KEM-1024}。逐行相加 \code{challenge_ns}、\code{command_ns}、\code{device_ns}、\code{response_ns} 和 \code{verify_ns}，1,000 行总计 398,386,813 纳秒。除以 $1{,}000\times10^6$ 后，每次认证平均用时 0.39839~ms。
 
-分段计时使用 \code{CLOCK_MONOTONIC_RAW}。两种模式与三档参数组成六组。每组预热 20 轮后测 5 批，每批 100 轮，每轮注册、登录各一次。合计和增幅均在舍入前计算。
 
-用每人前四份 512 维人脸特征的均值作为注册参考，第五份作为登录样本。将两者分别与 CASIA 均值逐维比较，大于对应均值记为 1，其余记为 0，得到两份 512 位二进制特征。
 
-\sub{重新运行实验}
-解压到路径不含空格的目录。准备 C11 编译器、Make、CMake 3.20 及以上版本、OpenSSL 3 开发文件、\code{tar} 和 \code{ar}。可用 \code{OPENSSL_ROOT_DIR} 指定 OpenSSL 安装路径。
+\sub{重新测量}
+
+将项目解压到路径不含空格的目录。准备 C11 编译器、Make、CMake 3.20 或更高版本、OpenSSL 3 开发文件和 Python 3.10 或更高版本。执行以下命令重新测量。
 
 \begin{sig}
 sh 性能评估/实验/run.sh
 \end{sig}
-脚本默认使用合成特征，结果另存于 \code{源码/build/}。复测五个数据集需准备人脸特征文件，步骤见 \code{性能评估/README.md}。
+
+脚本核对源码，编译示例和对照程序，把新记录写入 \code{源码/build/} 下的独立目录。每组总平均值见 \code{summary.csv}，十批各自的平均值见 \code{batches.csv}。
+
+\sub{认证结果检查}
+
+用合成参考特征注册后，输入相差 150 位的特征，登录通过。再输入相差 151 位的特征，登录被拒绝。此时凭据已通过核验，两端计数器均从 1 增至 2。错误 PIN 在绑定阶段被拒绝。改用正确 PIN 和相差 150 位的特征重试，登录成功，两端计数器均为 3。
+
+上述结果对应程序的特征比对阈值。认证鲁棒性的定义和成立条件见《项目结项报告》定义 3.2 和定理 3.3。
+
+判定记录见 \code{性能评估/记录/boundary.csv}。功能检查单独运行，不参与计时。
+
 \end{document}

@@ -71,8 +71,8 @@ FIDO_TOUCH=ask "$app" login dual "$D" --ask-pin --feature "$F/d150.bin"
 | 查看密钥用途与凭据算法的协商顺序 | 第 3 章 | [凭据算法](源码/src/webauthn.c)、[依赖说明](源码/src/vendor/README.md) |
 | 区分认证器初始化与首次设置 PIN | 第 4.1、8.1 节 | [provision.c](源码/src/provision.c) |
 | 查看绑定时的密钥确认和核验命令时的用户在场确认 | 第 4 章图 4，第 8.2、8.4 节 | [tempo.c](源码/src/pake/tempo.c)、[ctap.c](源码/src/ctap.c) |
-| 核对凭据验证和特征比对 | 第 5 章图 5，特征比对见双因子册图 6 和第 8.6 节 | [webauthn.c](源码/src/webauthn.c)、[biometric.h](源码/include/biometric.h) |
-| 接入三方接口 | 第 6.1、6.2 节、第 8 章、第 9.4 节 | [client_round](源码/app/main.c)、[fido.h](源码/include/fido.h) |
+| 核对凭据验证和特征比对 | 第 5 章图 5，双因子特征比对和输入格式见第 5.3、8.6 节 | [webauthn.c](源码/src/webauthn.c)、[biometric.h](源码/include/biometric.h) |
+| 接入三方接口 | 第 6 章图 6、第 8 章、第 9.4 节 | [client_round](源码/app/main.c)、[fido.h](源码/include/fido.h) |
 | 核对计数、查找注册后生成的凭据文件 | 第 6.2、7.1 节 | [roles_io.h](源码/app/roles_io.h) |
 | 查看等待应答时保留的数据，核对各帧字段 | 第 7.2、7.3 节，通信量见[附表](技术文档/协议通信量附表.md) | [fido.h](源码/include/fido.h)、[webauthn.c](源码/src/webauthn.c) |
 | 分三个终端观察消息和回调 | 第 9.3 节，参数速查见附录 A | [app/main.c](源码/app/main.c) |

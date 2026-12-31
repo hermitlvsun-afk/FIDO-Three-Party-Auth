@@ -1,13 +1,15 @@
-# 从示例的“源码”目录执行 make -f Makefile -f /path/to/bench.mk bench
+# 从源码目录执行 make -f Makefile -f ../性能评估/实验/bench.mk bench
 bench_make := $(lastword $(MAKEFILE_LIST))
-bench_src := $(dir $(bench_make))bench.c $(filter-out app/main.c,$(SOURCES))
+exp := $(dir $(bench_make))
+lib := build/bench-oqs/lib/liboqs.a
+files := $(exp)bench.c $(exp)signature.c $(filter-out app/main.c,$(SOURCES))
+libs := $(subst $(V)/oqs/lib/liboqs.a,$(lib),$(LDLIBS))
 
 .PHONY: bench
 bench: build/api-bench
-build/api-bench: $(bench_src) $(HEADERS) $(V)/.ready Makefile $(bench_make)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -fno-strict-aliasing -Wall -Wextra $(bench_src) $(LDFLAGS) $(LDLIBS) -o $@
 
-# 只统计套接字传输量，不参与时延测量。
-bench: build/socket-count
-build/socket-count: $(dir $(bench_make))sockets.c $(SOURCES) $(HEADERS) $(V)/.ready Makefile $(bench_make)
-	$(CC) $(CPPFLAGS) -I. $(CFLAGS) -std=c11 -fno-strict-aliasing -Wall -Wextra $< $(filter-out app/main.c,$(SOURCES)) $(LDFLAGS) $(LDLIBS) -o $@
+$(lib): $(V)/.ready $(exp)signatures.sh
+	sh $(exp)signatures.sh
+
+build/api-bench: $(lib) $(files) $(HEADERS) $(exp)measure.h Makefile $(bench_make)
+	$(CC) -Ibuild/bench-oqs/include $(CPPFLAGS) $(CFLAGS) -std=c11 -fno-strict-aliasing -Wall -Wextra $(files) $(LDFLAGS) $(libs) -o $@

@@ -14,35 +14,35 @@
       \draw[draw=manualink!60,line width=.41pt] (\edge,{#1-3.6})--++(0,7.2);
     \fi
     \node at ({(\prev+\edge)/2},#1){\field};}}
-\frameheading{2}{挑战}{challenge}{服务器 S $\to$ 客户端 C}{发送挑战和验证要求}
-\framerow{9}{注册}{41/站点 $site$,69/挑战 $ch$,100/用户标识符 $uid$,131/算法列表 $L$,164/验证要求 UV}
+\frameheading{2}{服务器消息}{challenge}{服务器 $\mathcal S$ $\to$ 客户端 $\mathcal C$}{注册参数或登录挑战}
+\framerow{9}{注册}{46/站点 $\idS$,86/用户标识符 $\mathsf{uid}$,131/算法列表 $\mathsf{pkCP}$,164/验证要求 $UV$}
 \withFeature{%
-  \framerow{16.2}{登录}{41/站点 $site$,69/挑战 $ch$,100/封装密文 $\varphi$,131/标志 $f$,164/随机数 $n$}
+  \framerow{16.2}{登录}{46/站点 $\idS$,111/封装密文 $\phi$,125/$UP$,139/$UV$,164/随机数 $n$}
 }{%
-  \framerow{16.2}{登录}{41/站点 $site$,69/挑战 $ch$,131/封装密文 $\varphi$,164/标志 $f$}
+  \framerow{16.2}{登录}{46/站点 $\idS$,130/封装密文 $\phi$,147/$UP$,164/$UV$}
 }
-\frameheading{25}{命令}{cmd}{客户端 C $\to$ 认证器 T}{请求创建或使用凭据}
+\frameheading{25}{命令}{cmd}{客户端 $\mathcal C$ $\to$ 认证器 $\mathcal T$}{请求创建或使用凭据}
 \withFeature{%
-  \framerow{32}{注册}{32/站点 $site$,53/用户名 $id_U$,80/用户标识符 $uid$,98/哈希值 $h$,119/算法列表 $L$,133/标志 $f$,164/一次性公钥 $pk_o$}
-  \framerow{39.2}{登录}{32/站点 $site$,65/哈希值 $h$,92/标志 $f$,132/封装密文 $\varphi$,164/一次性公钥 $pk_o$}
+  \framerow{32}{注册}{30/站点 $\idS$,51/用户名 $\idU$,77/用户标识符 $\mathsf{uid}$,94/哈希值 $h$,120/算法列表 $\mathsf{pkCP}$,129/$UP$,138/$UV$,164/一次性公钥 $pk_{\mathsf{ot}}$}
+  \framerow{39.2}{登录}{32/站点 $\idS$,65/哈希值 $h$,78/$UP$,91/$UV$,132/封装密文 $\phi$,164/一次性公钥 $pk_{\mathsf{ot}}$}
 }{%
-  \framerow{32}{注册}{38/站点 $site$,63/用户名 $id_U$,92/用户标识符 $uid$,114/哈希值 $h$,141/算法列表 $L$,164/标志 $f$}
-  \framerow{39.2}{登录}{38/站点 $site$,77/哈希值 $h$,113/标志 $f$,164/封装密文 $\varphi$}
+  \framerow{32}{注册}{38/站点 $\idS$,63/用户名 $\idU$,92/用户标识符 $\mathsf{uid}$,114/哈希值 $h$,140/算法列表 $\mathsf{pkCP}$,152/$UP$,164/$UV$}
+  \framerow{39.2}{登录}{38/站点 $\idS$,77/哈希值 $h$,95/$UP$,113/$UV$,164/封装密文 $\phi$}
 }
-\frameheading{48}{设备响应}{answer}{认证器 T $\to$ 客户端 C}{返回凭据公钥或登录验证符}
+\frameheading{48}{设备响应}{answer}{认证器 $\mathcal T$ $\to$ 客户端 $\mathcal C$}{返回凭据公钥或登录验证符}
 \withFeature{%
-  \framerow{55}{注册}{33/站点哈希值,54/用户名 $id_U$,67/$ctr{=}0$,92/凭据标识符 $cid$,107/公钥 $pk$,125/算法 $alg$,138/标志 $f$,164/盲化字段 $D$}
-  \framerow{62.2}{登录}{40/凭据标识符 $cid$,61/站点哈希值,80/计数值 $ctr$,95/标志 $f$,114/验证符 $\sigma$,140/用户标识符 $uid$,164/盲化字段 $D$}
+  \framerow{55}{注册}{33/站点哈希值,54/用户名 $\idU$,71/计数 $\ctrC$,94/凭据标识符 $\mathsf{cid}$,108/公钥 $pk$,125/{$\Sigma,\macAlg$},133/$UP$,141/$UV$,164/附加 $\mrrsp'$}
+  \framerow{62.2}{登录}{40/凭据标识符 $\mathsf{cid}$,61/站点哈希值,80/计数 $\ctrC$,88/$UP$,96/$UV$,115/验证符 $\sigma$,140/用户标识符 $\mathsf{uid}$,164/附加 $\marsp'$}
 }{%
-  \framerow{55}{注册}{35/站点哈希值,58/用户名 $id_U$,74/$ctr{=}0$,101/凭据标识符 $cid$,121/公钥 $pk$,144/算法 $alg$,164/标志 $f$}
-  \framerow{62.2}{登录}{40/凭据标识符 $cid$,62/站点哈希值,84/计数值 $ctr$,105/标志 $f$,133/验证符 $\sigma$,164/用户标识符 $uid$}
+  \framerow{55}{注册}{35/站点哈希值,58/用户名 $\idU$,76/计数 $\ctrC$,101/凭据标识符 $\mathsf{cid}$,121/公钥 $pk$,144/{$\Sigma,\macAlg$},154/$UP$,164/$UV$}
+  \framerow{62.2}{登录}{40/凭据标识符 $\mathsf{cid}$,62/站点哈希值,84/计数 $\ctrC$,95/$UP$,106/$UV$,133/验证符 $\sigma$,164/用户标识符 $\mathsf{uid}$}
 }
-\frameheading{71}{完整响应}{response}{客户端 C $\to$ 服务器 S}{提交本轮挑战的响应}
+\frameheading{71}{完整响应}{response}{客户端 $\mathcal C$ $\to$ 服务器 $\mathcal S$}{提交本轮的凭据响应}
 \withFeature{%
-  \framerow{78}{注册}{41/挑战 $ch$,83/令牌绑定状态 $tb$,122/凭据响应 $R_r$,164/参考特征密文 $E_0$}
-  \framerow{85.2}{登录}{41/挑战 $ch$,83/令牌绑定状态 $tb$,122/凭据响应 $R_a$,164/本次特征密文 $E_1$}
+  \framerow{78}{注册}{61/客户端数据 $\mrcl=\mathsf{tb}$,107/凭据响应 $\mrrsp$,164/参考特征密文 $C_{ws}$}
+  \framerow{85.2}{登录}{61/客户端数据 $\macl=\mathsf{tb}$,107/凭据响应 $\marsp$,164/本次特征密文 $C_{w's}$}
 }{%
-  \framerow{78}{注册}{48/挑战 $ch$,103/令牌绑定状态 $tb$,164/凭据响应 $R_r$}
-  \framerow{85.2}{登录}{48/挑战 $ch$,103/令牌绑定状态 $tb$,164/凭据响应 $R_a$}
+  \framerow{78}{注册}{84/客户端数据 $\mrcl=\mathsf{tb}$,164/凭据响应 $\mrrsp$}
+  \framerow{85.2}{登录}{84/客户端数据 $\macl=\mathsf{tb}$,164/凭据响应 $\marsp$}
 }
 \end{tikzpicture}

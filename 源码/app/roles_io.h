@@ -56,13 +56,34 @@ static void read_frame(int fd, Frame *f) {
     read_all(fd,f->data,f->len);
 }
 
-/* 分开运行时沿用原示例的两条单向管道，自动启动时使用双向套接字。 */
+static void write_file(const char *name, const void *data, size_t n) {
+    int fd=open(name,O_CREAT|O_EXCL|O_WRONLY,0600);
+    check(fd>=0,"new record requires a fresh directory");
+    send_all(fd,data,n);
+    check(!close(fd),"save file");
+}
+static void read_exact_at(int dir, const char *name, void *data, size_t n, const char *error) {
+    struct stat st;
+    int fd=openat(dir,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    check(fd>=0 && !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size==(off_t)n,error);
+    read_all(fd,data,n);
+    close(fd);
+}
+static void read_file(const char *name, void *data, size_t n) {
+    read_exact_at(AT_FDCWD,name,data,n,"missing or incompatible record");
+}
+
+/* 分终端使用两条单向管道，单终端使用双向套接字。 */
 typedef struct { int in, out; } Peer;
-static char req[32], rep[32], waiting[32];
-static void stop_waiting(int sig) {
+static char req[32], rep[32], waiting[32], tb_path[48];
+static void clear_waiting(void) {
     unlink(req);
     unlink(rep);
+    if (tb_path[0]) unlink(tb_path);
     rmdir(waiting);
+}
+static void stop_waiting(int sig) {
+    clear_waiting();
     _exit(128+sig);
 }
 /* 强制退出后只复用本用户遗留的管道，普通文件和符号链接一律拒绝。 */
@@ -72,13 +93,15 @@ static bool prepare_pipe(const char *path) {
     return errno==EEXIST && !lstat(path,&st) && S_ISFIFO(st.st_mode) &&
            st.st_uid==getuid() && !(st.st_mode&0077);
 }
-static Peer endpoint(const char *name, bool owner) {
+static Peer endpoint(const char *name, bool owner, byte *tb) {
     snprintf(req,sizeof req,"%s.in",name);
     snprintf(rep,sizeof rep,"%s.out",name);
+    snprintf(waiting,sizeof waiting,".roles-%s-wait",name);
+    if (tb) snprintf(tb_path,sizeof tb_path,"%s/tb",waiting);
+    else tb_path[0]='\0';
     Peer p;
     if (owner) {
         /* 同一角色只有一个进程能接管上次中断留下的管道。 */
-        snprintf(waiting,sizeof waiting,".roles-%s-wait",name);
         check(!mkdir(waiting,0700) || errno==EEXIST,"create wait directory");
         int lock=open(waiting,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
         check(lock>=0 && !flock(lock,LOCK_EX|LOCK_NB),"role already waiting");
@@ -91,17 +114,21 @@ static Peer endpoint(const char *name, bool owner) {
         signal(SIGINT,stop_waiting);
         signal(SIGTERM,stop_waiting);
         signal(SIGHUP,stop_waiting);
+        if (tb) {
+            unlinkat(lock,"tb",0);  /* 丢弃上次中断遗留的输入。 */
+            write_file(tb_path,tb,32);
+        }
         printf("%s ready\n",name);
         p.in=open(req,O_RDONLY|O_NOFOLLOW);
         p.out=p.in<0 ? -1 : open(rep,O_WRONLY|O_NOFOLLOW);
         signal(SIGINT,SIG_DFL);
         signal(SIGTERM,SIG_DFL);
         signal(SIGHUP,SIG_DFL);
-        unlink(req);
-        unlink(rep);
-        rmdir(waiting);
+        clear_waiting();
         close(lock);
     } else {
+        /* 先读共享输入。管道接通后，等待端便可清理临时文件。 */
+        if (tb) read_exact_at(AT_FDCWD,tb_path,tb,32,"start device and server first");
         p.out=open(req,O_WRONLY|O_NOFOLLOW);
         check(p.out>=0,"start device and server first");
         p.in=open(rep,O_RDONLY|O_NOFOLLOW);
@@ -129,23 +156,6 @@ static void discard_registration(void) {
     for (size_t i=0;i<sizeof files/sizeof *files;i++) unlinkat(fd,files[i],0);
     close(fd);
     unlinkat(client_root,PENDING_DIR,AT_REMOVEDIR);
-}
-
-static void write_file(const char *name, const void *data, size_t n) {
-    int fd=open(name,O_CREAT|O_EXCL|O_WRONLY,0600);
-    check(fd>=0,"new record requires a fresh directory");
-    send_all(fd,data,n);
-    check(!close(fd),"save file");
-}
-static void read_exact_at(int dir, const char *name, void *data, size_t n, const char *error) {
-    struct stat st;
-    int fd=openat(dir,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
-    check(fd>=0 && !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size==(off_t)n,error);
-    read_all(fd,data,n);
-    close(fd);
-}
-static void read_file(const char *name, void *data, size_t n) {
-    read_exact_at(AT_FDCWD,name,data,n,"missing or incompatible record");
 }
 
 /* 示例把各自的存储密钥与密文放在同一私有目录。只保存长期记录。 */

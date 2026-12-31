@@ -1,9 +1,23 @@
 % 文件关系图和协议框架图以厘米为单位，函数流程图使用毫米。
-% 单因子手册只列凭据验证，双因子手册另列特征处理。
+% 双因子手册在凭据消息中同时列出特征字段。
 \newcommand{\withFeature}[2]{\ifdefined\SingleManual #2\else #1\fi}
 \definecolor{ct}{HTML}{17426D}
 \newcommand{\F}[1]{\mathcal F_{\mathsf{#1}}}
-\newcommand{\fn}[1]{\textsf{#1}}
+% 两册正文与插图共用的 WebAuthn 记号。角色、消息下标和字段名分别排版。
+\newcommand{\idS}{\mathsf{id}_{\mathcal S}}
+\newcommand{\idU}{\mathsf{id}_{\mathcal U}}
+\newcommand{\mrch}{m_{\mathsf{rch}}}
+\newcommand{\mrcom}{m_{\mathsf{rcom}}}
+\newcommand{\mrcl}{m_{\mathsf{rcl}}}
+\newcommand{\mrrsp}{m_{\mathsf{rrsp}}}
+\newcommand{\mach}{m_{\mathsf{ach}}}
+\newcommand{\macom}{m_{\mathsf{acom}}}
+\newcommand{\macl}{m_{\mathsf{acl}}}
+\newcommand{\marsp}{m_{\mathsf{arsp}}}
+\newcommand{\macAlg}{\Sigma_{\mathsf{MAC}}}
+\newcommand{\ctrC}{\mathsf{ctr}_{\mathcal C}}
+\newcommand{\ctrS}{\mathsf{ctr}_{\mathcal S}}
+\newcommand{\fn}[1]{\mathsf{#1}}
 \newcommand{\src}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\rand}{\mathrel{\overset{\scriptscriptstyle R}{\gets}}}
 \newcommand{\sizefig}[2]{\fontsize{#1}{#2}\selectfont}
@@ -55,9 +69,11 @@
 \newcommand{\seqroles}[1]{%
   \renewcommand{\diagramwidth}{179mm}%
   \path (0,0)rectangle(164,#1);
-  \foreach \x/\who in {26/认证器 $T$,82/客户端 $C$,138/服务器 $S$}{
+  \foreach \x/\who in {26/{认证器 $\mathcal T$},
+      82/{客户端 $\mathcal C$\withFeature{\enspace{\normalfont\sizefig{9.4}{11}初始输入 $pk_{\mathcal S}$}}{}},
+      138/{服务器 $\mathcal S$\withFeature{\enspace{\normalfont\sizefig{9.4}{11}持有 $(pk_{\mathcal S},sk_{\mathcal S})$}}{}}}{
     \draw[manualink!47,line width=.44pt,dash pattern=on 2pt off 2pt](\x,8.4)--(\x,#1);
-    \node[rolebox,minimum width=37mm,minimum height=8.2mm,font=\sizefig{10.3}{12}\bfseries]
+    \node[rolebox,minimum width=\withFeature{48mm}{37mm},minimum height=8.2mm,font=\sizefig{10.3}{12}\bfseries]
           at (\x,4.25){\who};}}
 \newcommand{\seqpart}[2]{%
   \draw[callrule](-7.5,#1)--(171.5,#1);

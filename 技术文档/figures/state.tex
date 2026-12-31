@@ -33,7 +33,7 @@
 \statepair{68}{服务器}{\callname{server_challenge}{challengeapi}}{Session}
   {\callname{server_verify}{verifyapi}}{客户端}{挑战 \src{challenge}}{完整响应 \src{response}}{include/fido.h}
 \statepair{94.5}{客户端}{\callname{client_command}{challengeapi}}{Client}
-  {\callname{client_response}{verifyapi}}{认证器}{命令 \src{cmd} 和标签 $t$}{设备响应 \src{answer}}{include/fido.h}
+  {\callname{client_response}{verifyapi}}{认证器}{命令 \src{cmd} 和标签 $t_{bs}$}{设备响应 \src{answer}}{include/fido.h}
 \draw[local] (30,119.5)--(41,119.5);
 \node[anchor=west] at (43,119.5){本地保留的状态};
 \draw[message] (91,119.5)--(102,119.5);

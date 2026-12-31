@@ -73,33 +73,33 @@ EVP_PKEY *device_reboot(void) {
     return EVP_PKEY_Q_keygen(NULL, NULL, "EC", SETUP_GROUP);
 }
 
-bool setup_offer(EVP_PKEY *key, byte offer[POINT]) {
-    return public_point(key, offer);
+bool setup_offer(EVP_PKEY *boot, byte offer[POINT]) {
+    return public_point(boot, offer);
 }
 
-/* 认证信道内，T → C 发送 pkT，C → T 发送 (pkC, cp, tp)。 */
-bool setup_client(const byte offer[POINT], const char *pin, PinRecord *r) {
+/* 首次设置 PIN 时，认证器发送 Q_T，客户端返回 Q_C、c_p 和 t_p。 */
+bool setup_client(const byte offer[POINT], const char *pin, PinRecord *record) {
     byte plain[PIN_PAD]={0};
     if (!valid_pin(pin)) return false;
     memcpy(plain,pin,strlen(pin));
     EVP_PKEY *client=EVP_PKEY_Q_keygen(NULL,NULL,"EC",SETUP_GROUP);
     Keys keys;
-    randombytes_buf(r->encrypted,IV);
-    bool ok=client && public_point(client,r->pk) && derive(&keys,client,offer) &&
-            crypt_pin(true,r->encrypted+IV,plain,keys.aes,r->encrypted) &&
-            !crypto_auth_hmacsha256(r->tag,r->encrypted,ENC,keys.hmac);
+    randombytes_buf(record->encrypted,IV);
+    bool ok=client && public_point(client,record->pk) && derive(&keys,client,offer) &&
+            crypt_pin(true,record->encrypted+IV,plain,keys.aes,record->encrypted) &&
+            !crypto_auth_hmacsha256(record->tag,record->encrypted,ENC,keys.hmac);
     EVP_PKEY_free(client);
     sodium_memzero(plain,sizeof plain);
     sodium_memzero(&keys,sizeof keys);
     return ok;
 }
 
-bool setup_device(Device *d, EVP_PKEY *key, const PinRecord *r) {
+bool setup_device(Device *d, EVP_PKEY *boot, const PinRecord *record) {
     byte plain[PIN_PAD];
     Keys keys;
-    bool ok=derive(&keys,key,r->pk) &&
-            !crypto_auth_hmacsha256_verify(r->tag,r->encrypted,ENC,keys.hmac) &&
-            crypt_pin(false,plain,r->encrypted+IV,keys.aes,r->encrypted) &&
+    bool ok=derive(&keys,boot,record->pk) &&
+            !crypto_auth_hmacsha256_verify(record->tag,record->encrypted,ENC,keys.hmac) &&
+            crypt_pin(false,plain,record->encrypted+IV,keys.aes,record->encrypted) &&
             plain[PIN_PAD-1]==0;
     if (ok) {
         size_t len=strlen((const char *)plain);

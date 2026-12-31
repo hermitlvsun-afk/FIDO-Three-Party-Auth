@@ -28,32 +28,41 @@ typedef struct {
     byte pk[MAX_PK], site_pk[MAX_PK], site_sk[MAX_SK], reference[REF_SIZE];
 } Account;
 
-/* CTAP，图 17。Setup 用两条消息，后续每次操作重新 Bind。 */
+/* 仅首次注册时设置 PIN。每次操作重新绑定，一把绑定密钥只授权一条命令。 */
 EVP_PKEY *device_reboot(void);
-bool setup_offer(EVP_PKEY *, byte offer[POINT]);
-bool setup_client(const byte offer[POINT], const char *pin, PinRecord *);
-bool setup_device(Device *, EVP_PKEY *, const PinRecord *);
-bool bind_start(Pending *, const char *pin);
-bool bind_device(const Device *, const Request *, Reply *, byte k[32]);
-void bind_finish(Pending *, const Reply *, byte confirm[32], byte bs[32]);
-bool bind_confirm(byte k[32], const Request *, const Reply *, const byte confirm[32], byte bs[32]);
+bool setup_offer(EVP_PKEY *boot, byte offer[POINT]);
+bool setup_client(const byte offer[POINT], const char *pin, PinRecord *record);
+bool setup_device(Device *d, EVP_PKEY *boot, const PinRecord *record);
+bool bind_start(Pending *pending, const char *pin);
+bool bind_device(const Device *d, const Request *request, Reply *reply, byte k[32]);
+void bind_finish(Pending *pending, const Reply *reply, byte confirm[32], byte bs[32]);
+bool bind_confirm(byte k[32], const Request *request, const Reply *reply,
+                  const byte confirm[32], byte bs[32]);
 void auth(byte bs[32], const Frame *command, byte tag[32]);
-bool validate(byte bs[32], const Frame *command, const byte tag[32], bool (*touch)(void));
+bool validate(byte bs[32], const Frame *command,
+              const byte tag[32], bool (*touch)(void));
 
-/* 每次操作的新状态。客户端保留 data 和 n，认证器只收到 data 的摘要。 */
+/* Session 和 Client 分别保存服务器、客户端在等待响应时需要的状态。
+ * tb 由运行环境提供给两端。nonce 是双因子登录时服务器发出的随机数 n。 */
 typedef struct {
-    byte ch[32], tb[32], phi[MAX_CT], key[32], nonce[32], uv;
+    byte tb[32], phi[MAX_CT], key[32], nonce[32], uv;
     Offers offers;
 } Session;
 typedef struct {
-    byte data[64], uid[32], nonce[32], ot_sk[MAX_SK];
+    byte tb[32], uid[32], nonce[32], ot_sk[MAX_SK];
 } Client;
 
-/* WebAuthn，图 31、34、35。register 与 login 共用这五步。 */
-bool server_challenge(Account *, bool reg, bool uv, const byte tb[32], Session *, Frame *);
-bool client_command(Client *, bool reg, bool dual, const byte tb[32], const Frame *, Frame *);
-bool device_reply(Device *, bool reg, const Frame *, bool (*verify_user)(void), Frame *);
-bool client_response(Client *, bool reg, const Frame *, const byte *site_pk,
-                     const byte *feature, Frame *);
-bool server_verify(Account *, bool reg, const Session *, const Frame *, bool *first_ok);
+/* WebAuthn 的四帧依次为 challenge、cmd、answer、response。 */
+bool server_challenge(Account *s, bool reg, bool uv, const byte tb[32],
+                      Session *session, Frame *challenge);
+bool client_command(Client *c, bool reg, bool dual, const byte tb[32],
+                    const Frame *challenge, Frame *cmd);
+bool device_reply(Device *d, bool reg, const Frame *cmd,
+                  bool (*verify_user)(void), Frame *answer);
+/* 单因子时 site_pk 和 feature 均传 NULL，双因子时同时提供。 */
+bool client_response(Client *c, bool reg, const Frame *answer, const byte *site_pk,
+                     const byte *feature, Frame *response);
+/* 返回值是最终判定。登录时只要 *first_ok 为真，就要保存新计数值。 */
+bool server_verify(Account *s, bool reg, const Session *session,
+                   const Frame *response, bool *first_ok);
 uint64_t counter(const byte count[8]);

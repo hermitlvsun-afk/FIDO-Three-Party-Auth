@@ -1,38 +1,152 @@
-\begin{tikzpicture}[callflow]
-\seqroles{187}
-\seqpart{14}{注册与登录时传递盲化因子}
-\node[fill=white,inner xsep=4pt,anchor=east,text=manualink,font=\sizefig{8.6}{10}] at (161.5,14){\src{src/webauthn.c}};
-\seqfn{138}{25}{server_challenge}{challengeapi}{每轮生成挑战 $ch$。\\
-  登录时另生成随机数 $n\rand\{0,1\}^{256}$。}
-\seqarrow{138}{82}{35}{挑战消息，登录时附加 $n$}
-\seqfn{82}{45.5}{client_command}{challengeapi}{每轮生成新的一次性密钥对。\\
-  $(pk_o,sk_o)\gets\fn{otKEM.KeyGen}()$}
-\seqarrow{82}{26}{56}{$M=M_x\parallel pk_o$ 与标签 $t$}
-\seqfn{26}{69.8}{device_reply}{authapi}{注册时生成 $s\rand\{0,1\}^{512}$。\\
-  登录时使用原盲化因子 $s$。\\
-  $(\varphi_o,K_o)\gets\fn{otKEM.Encaps}(pk_o)$\\
-  $b=s\oplus\fn{PRG}(K_o)$}
-\seqarrow{26}{82}{83}{$R_x\parallel D$，$D=\varphi_o\parallel b$}
-\seqfn{82}{95.5}{client_response}{verifyapi}{$K_o\gets\fn{otKEM.Decaps}(sk_o,\varphi_o)$\\
-  $s=b\oplus\fn{PRG}(K_o)$\\
-  $A=H(site)\parallel uid\parallel cid$}
+% 双因子注册与登录共用一个图号。每个虚线框属于上方的接口。
+\begingroup
+\definecolor{factoroutline}{HTML}{BD530F}
+\newcommand{\dualpage}[2]{%
+  \par\begingroup\setlength{\parskip}{0pt}\linespread{1}\selectfont\centering
+  \resizebox{.99\linewidth}{!}{%
+  \begin{tikzpicture}[callflow,font=\sizefig{9.6}{12.5},
+     primary/.style={anchor=north,fill=white,inner xsep=2pt,inner ysep=1.4pt},
+     secondary/.style={draw=factoroutline,fill=white,dash pattern=on 3.3pt off 1.75pt,
+       line width=.85pt,inner xsep=5pt,inner ysep=2.4pt},
+     decision/.style={fill=white,inner xsep=3pt,inner ysep=1.4pt}]
+    \draw[protocolframe](-7.5,-15.2) rectangle (171.5,203);
+    \node[secondary,anchor=west] at (-3.3,-9.5) {第二因子（生物特征）};
+    \node[font=\sizefig{9.7}{12}] at (110,-10.3)
+      {运行环境向客户端和服务器提供相同的令牌绑定状态 $\mathsf{tb}$};
+    \draw[connector](110,-7.6)--(110,-5.1);
+    \draw[callwire](110,-5.1)-|(82,-.2);
+    \draw[callwire](110,-5.1)-|(138,-.2);
+    \seqroles{199}
+    \seqpart{14}{#1}
+    \node[fill=white,inner xsep=4pt,anchor=east,text=manualink,font=\sizefig{8.6}{10}]
+         at (166,14){\src{src/webauthn.c}};
+    #2
+  \end{tikzpicture}}\par\endgroup}
+\clearpage\phantomsection\label{view:credential}
+\dualpage{注册阶段\quad 创建凭据并登记参考特征}{%
+  \node[primary] (offer) at (138,18.5)
+    {\callname{server_challenge}{challengeapi}\\
+     随机生成 $\mathsf{uid}$，按优先级列出算法对。\\
+     $\mrch=(\idS,\mathsf{uid},\mathsf{pkCP},UV)$};
+  \seqarrow{138}{82}{35}{$\mrch$}
 
-\seqpart{110}{注册时提交参考特征}
-\node[fill=white,inner ysep=2pt] at (82,118){盲化参考特征，$\widetilde w=w\oplus s$。\\$E_0\gets\fn{PKE.Enc}(pk_S,\widetilde w;A)$};
-\seqarrow{82}{138}{126}{$data\parallel R_r\parallel E_0$}
-\seqfn{138}{134}{server_verify}{verifyapi}{保存 $E_0$，供后续登录时比对。}
+  \node[primary] (cmd) at (82,38.7)
+    {\callname{client_command}{challengeapi}\\
+     核对站点 $\idS$，填入用户名 $\idU$，设置 $UP$。\\
+     $\mrcl\gets\mathsf{tb}$，$h\gets\mathsf H(\mrcl)$\\
+     $\mrcom=(\idS,\idU,\mathsf{uid},h,\mathsf{pkCP},UP,UV)$};
+  \node[secondary,below=.75mm of cmd]
+    {$(pk_{\mathsf{ot}},sk_{\mathsf{ot}})\gets\mathsf{otKEM.KGen}()$\\
+     $\mrcom^{2}=(\idS,pk_{\mathsf{ot}},\idU)$};
+  \seqarrow{82}{26}{70}{$(\mrcom,\mrcom^{2})$}
 
-\seqpart{144.5}{登录时提交本次特征}
-\node[fill=white,inner ysep=2pt] at (82,153){用同一盲化因子处理本次特征，$\widetilde w'=w'\oplus s$。\\$E_1\gets\fn{PKE.Enc}(pk_S,n\parallel\widetilde w';A)$};
-\seqarrow{82}{138}{162}{$data\parallel R_a\parallel E_1$}
-\seqfn{138}{175.4}{server_verify}{verifyapi}{解密 $E_1$，核对 $n$，再解密 $E_0$。\\
-  要求汉明距离 $d_H(\widetilde w,\widetilde w')\le 150$。\\
-  两项验证均通过后接受登录。}
-\draw[protocolframe] (-7.5,-3.2)rectangle(171.5,190);
-\callkey{194}{
-$M_x,\,R_x,\,D$ & $M_x,R_x$ 为\flowref{credential} 中的凭据命令和响应，注册取 $x=r$，登录取 $x=a$。标签 $t$ 覆盖含 $pk_o$ 的完整命令 $M$（\flowref{ctap}）。$data=ch\parallel tb$。$D$ 只传给客户端。\\
-$A,\,uid,\,cid$ & 注册时，客户端从挑战消息中取 $uid$，从 $R_r$ 取 $cid$。登录时两者均取自 $R_a$。客户端和服务器各自构造关联数据 $A$。\\
-$\fn{otKEM},\,\fn{PRG}$ & 一次性密钥对使用 ML-KEM-1024。以 $K_o$ 为种子，\src{randombytes_buf_deterministic} 用 ChaCha20 生成与 $s$ 等长的伪随机串。\\
-$\fn{PKE.Enc}$ & 用站点公钥 $pk_S$ 执行 ML-KEM-1024 封装，得到 $(\varphi_S,k)$。以 $A$ 为关联数据，用密钥 $k$ 和随机生成的 $IV$ 执行 XChaCha20-Poly1305 加密。输出为 $\varphi_S\parallel IV\parallel C_e\parallel tag$，其中 $C_e$ 是密文，$tag$ 为认证标签。\\
-}{$\rand$ 表示随机选取，$\oplus$ 表示逐位异或。$w,w'$ 均为客户端输入的 512 位特征。服务器在注册时生成站点密钥对，客户端从 \src{site.pub} 读取公钥 $pk_S$。}
-\end{tikzpicture}
+  \node[primary] (cred) at (26,73.5)
+    {\callname{device_reply}{authapi}\\
+     取 $\mathsf{pkCP}$ 中首个支持的 $(\Sigma,\macAlg)$。\\
+     按 $UV$ 要求验证用户身份。\\
+     $(pk,sk)\gets\Sigma.\mathsf{KGen}()$\\
+     随机生成 $\mathsf{cid}$，令 $\ctrC\gets0$。};
+  \node[fill=white,inner sep=1.2pt] at (34,98)
+    {$\mrrsp=(\mathsf H(\idS),\idU,\ctrC,\mathsf{cid},pk,\Sigma,\macAlg,UP,UV)$};
+  \node[secondary,anchor=north] at (26,101.5)
+    {生成并保存盲化因子 $s\rand\{0,1\}^{\ell}$。\\
+     $(K_{\mathsf{ot}},\phi_{\mathsf{ot}})\gets\mathsf{otKEM.Encap}(pk_{\mathsf{ot}})$\\
+     $\mathsf{rblind}_s\gets s\oplus\mathsf{PRG}(K_{\mathsf{ot}})$\\
+     $\mrrsp'=(\phi_{\mathsf{ot}},\mathsf{rblind}_s)$};
+  \seqarrow{26}{82}{124}{$(\mrrsp,\mrrsp')$}
+
+  \node[primary] (response) at (82,127.5)
+    {\callname{client_response}{verifyapi}\\
+     检查凭据响应 $\mrrsp$ 的长度。};
+  \node[secondary,below=.75mm of response]
+    {$K'_{\mathsf{ot}}\gets\mathsf{otKEM.Decap}(sk_{\mathsf{ot}},\phi_{\mathsf{ot}})$\\
+     $s\gets\mathsf{PRG}(K'_{\mathsf{ot}})\oplus\mathsf{rblind}_s$\\
+     $C_{ws}\gets\mathsf{PKE.Enc}(pk_{\mathcal S},w\oplus s)$\\
+     $\mrrsp^{2}=(C_{ws},\idU)$};
+  \seqarrow{82}{138}{159}{$(\mrcl,\mrrsp,\mrrsp^{2})$}
+
+  \node[primary] (verify) at (138,162.5)
+    {\callname{server_verify}{verifyapi}\\
+     核对 $\mathsf{tb},\mathsf H(\idS),\idU,UP,UV$。\\
+     检查 $\ctrC=0$、算法对及公钥编码。\\
+     通过后登记 $\mathsf{cid},pk,\Sigma,\macAlg$，\\
+     令 $\ctrS\gets\ctrC$，$b_1\gets1$。};
+  \node[secondary,below=.75mm of verify] (ref)
+    {登记参考特征密文 $C_{ws}$，令 $b_2\gets1$。};
+  \node[decision,below=1mm of ref] {$b\gets b_1\land b_2$，$b=1$ 时接受注册。};
+
+  \callkey{207}{
+  $\idS,\,\idU,\,\mathsf{uid},\,\mathsf{cid}$ & 程序预设站点 \src{example.org} 和用户名 \src{alice}。服务器分配用户标识符 $\mathsf{uid}$，认证器生成凭据标识符 $\mathsf{cid}$。\\
+  $\mathsf{pkCP},\,\mathsf H$ & 候选算法对为 ML-KEM 和 HMAC-SHA-512（截取前 256 位）。$\mathsf H$ 为 BLAKE2b-256。\\
+  $w,\,s,\,\mathsf{PRG}$ & 参考特征 $w$ 和盲化因子 $s$ 的长度均为 $\ell=512$ 位。$\mathsf{PRG}$ 用 ChaCha20 生成等长的伪随机串。\\
+  $\mrcom^{2},\,\mrrsp^{2}$ & 两个因子共用 $\idS$ 和 $\idU$。程序在 $\mrcom$ 后只追加一次性公钥 $pk_{\mathsf{ot}}$，在 $\mrcl\parallel\mrrsp$ 后只追加 $C_{ws}$。\\
+  $\mathsf{otKEM},\,\mathsf{PKE}$ & 一次性密钥封装用 ML-KEM-1024。特征加密用 ML-KEM-1024 和 XChaCha20-Poly1305。\\
+  }{客户端用站点公钥 $pk_{\mathcal S}$ 加密盲化后的特征。服务器保存 $C_{ws}$，到登录时再解密。}
+}
+\par\begingroup\centering\figtitle{detail-credential}{\dualflowtitle}\endgroup
+
+\clearpage\phantomsection\label{view:credential-login}
+\dualpage{登录阶段\quad 核验凭据并比对特征}{%
+  \node[primary] (challenge) at (138,18)
+    {\callname{server_challenge}{challengeapi}\\
+     $(K,\phi)\gets\Sigma.\mathsf{Encap}(pk)$\\
+     $\mach=(\idS,\phi,UP,UV)$};
+  \node[secondary,below=.75mm of challenge]
+    {$n\rand\{0,1\}^{\ell_n}$，$\mach^{2}\gets n$};
+  \seqarrow{138}{82}{40.4}{$(\mach,\mach^{2})$}
+
+  \node[primary] (cmd) at (82,43.3)
+    {\callname{client_command}{challengeapi}\\
+     核对站点 $\idS$ 和标志 $UP,UV$。\\
+     $\macl\gets\mathsf{tb}$，$h\gets\mathsf H(\macl\parallel\phi)$\\
+     $\macom=(\idS,h,UP,UV,\phi)$};
+  \node[secondary,below=.75mm of cmd]
+    {$(pk_{\mathsf{ot}},sk_{\mathsf{ot}})\gets\mathsf{otKEM.KGen}()$\\
+     $\macom^{2}=(\idS,pk_{\mathsf{ot}})$};
+  \seqarrow{82}{26}{74.6}{$(\macom,\macom^{2})$}
+
+  \node[primary] (cred) at (26,77.3)
+    {\callname{device_reply}{authapi}\\
+     核对站点，按 $UV$ 要求验证用户身份。\\
+     $\ctrC\gets\ctrC+1$\\
+     $ad_{\mathcal T}=\mathsf H(\idS)\parallel\ctrC\parallel UP\parallel UV$\\
+     $K'\gets\Sigma.\mathsf{Decap}(sk,\phi)$\\
+     $\sigma\gets\macAlg.\mathsf{Mac}(K',ad_{\mathcal T}\parallel h)$\\
+     $\marsp=(\mathsf{cid},ad_{\mathcal T},\sigma,\mathsf{uid})$};
+  \node[secondary,below=.75mm of cred]
+    {$(K_{\mathsf{ot}},\phi_{\mathsf{ot}})\gets\mathsf{otKEM.Encap}(pk_{\mathsf{ot}})$\\
+     $\mathsf{ablind}_s\gets\mathsf{PRG}(K_{\mathsf{ot}})\oplus s$\\
+     $\marsp'=(\phi_{\mathsf{ot}},\mathsf{ablind}_s)$};
+  \seqarrow{26}{82}{126.2}{$(\marsp,\marsp')$}
+
+  \node[primary] (response) at (82,129.3)
+    {\callname{client_response}{verifyapi}\\
+     检查凭据响应 $\marsp$ 的长度。};
+  \node[secondary,below=.75mm of response]
+    {$K'_{\mathsf{ot}}\gets\mathsf{otKEM.Decap}(sk_{\mathsf{ot}},\phi_{\mathsf{ot}})$\\
+     $s'\gets\mathsf{PRG}(K'_{\mathsf{ot}})\oplus\mathsf{ablind}_s$\\
+     $C_{w's}\gets\mathsf{PKE.Enc}(pk_{\mathcal S},n\parallel(w'\oplus s'))$，$\marsp^{2}\gets C_{w's}$};
+  \seqarrow{82}{138}{156.3}{$(\macl,\marsp,\marsp^{2})$}
+
+  \node[primary] (verify) at (138,159.3)
+    {\callname{server_verify}{verifyapi}\\
+     核对 $\mathsf{tb},\mathsf{cid},\mathsf{uid}$、站点、$UP,UV$。\\
+     检查 $\ctrC>\ctrS$，复算 $h=\mathsf H(\mathsf{tb}\parallel\phi)$。\\
+     $b_1\gets\macAlg.\mathsf{Vrfy}(K,ad_{\mathcal T}\parallel h,\sigma)$\\
+     若 $b_1=1$，令 $\ctrS\gets\ctrC$。};
+  \node[secondary,below=.75mm of verify] (check)
+    {解密 $C_{w's}$ 得 $(n',u')$，核对 $n'=n$。\\
+     解密 $C_{ws}$ 得 $u$，检查 $\mathsf{dis}(u,u')\le d$。\\
+     解密和检查均成功时，令 $b_2\gets1$。};
+  \node[decision,below=.75mm of check] {$b\gets b_1\land b_2$，$b=1$ 时接受登录。};
+
+  \callkey{207}{
+  $\phi,\,\mach^{2}$ & 密文 $\phi$ 是登录挑战。服务器另发随机数 $n$（$\ell_n=256$），客户端将 $n$ 与盲化后的特征一同加密。\\
+  $\macom^{2},\,\marsp'$ & $\macom$ 已含 $\idS$，只追加 $pk_{\mathsf{ot}}$。认证器沿用注册时的 $s$，客户端从 $\marsp'$ 恢复的 $s'$ 与 $s$ 相同。\\
+  $w',\,u,\,u',\,d$ & $w'$ 是本次特征。服务器比对 $u=w\oplus s$ 和 $u'=w'\oplus s'$。本例的汉明距离阈值 $d=150$。\\
+  $\ctrC,\,\ctrS$ & $\ctrC$ 是认证器写入响应、由客户端提交的计数值。服务器在凭据核验通过后更新 $\ctrS$。\\
+  $b_1,\,b_2$ & $b_1$ 是凭据核验结果，$b_2$ 是特征验证结果。1 表示通过，0 表示失败。\\
+  }{特征密文依次包含站点密钥封装密文、随机初始化向量、加密数据和认证标签。关联数据 $A$ 见第~\ref{features}~节。}
+}
+\par\begingroup\centering\continuedtitle{detail-credential}{credential}{\dualflowtitle}\endgroup
+\endgroup
